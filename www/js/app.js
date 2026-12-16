@@ -10,7 +10,7 @@ import {
   saveServerUrl,
 } from './storage.js';
 import { playBeep, scanWithCamera, triggerHaptic } from './scanner.js';
-import { checkForAppUpdate } from './updater.js';
+import { checkForAppUpdate, compareVersions } from './updater.js';
 import { APP_VERSION } from './version.js';
 
 const state = loadState();
@@ -76,6 +76,8 @@ const els = {
   updateProgressBar: document.getElementById('update-progress-bar'),
   updateProgressText: document.getElementById('update-progress-text'),
   btnModalDownload: document.getElementById('btn-modal-download'),
+  updatedModal: document.getElementById('updated-modal'),
+  updatedModalInfo: document.getElementById('updated-modal-info'),
   toast: document.getElementById('toast'),
 };
 
@@ -995,8 +997,25 @@ function bindEvents() {
     els.updateModal.classList.add('hidden');
   });
 
+  els.btnDownloadApk?.addEventListener('click', (e) => {
+    const apkUrl = pendingApkUrl || els.btnDownloadApk.getAttribute('href');
+    if (apkUrl && apkUrl !== '#') {
+      e.preventDefault();
+      els.updateModal.classList.remove('hidden');
+      startUpdateDownload(apkUrl);
+    }
+  });
+
+  document.getElementById('btn-close-updated')?.addEventListener('click', () => {
+    els.updatedModal?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-confirm-updated')?.addEventListener('click', () => {
+    els.updatedModal?.classList.add('hidden');
+  });
+
   els.btnModalDownload?.addEventListener('click', () => {
-    const apkUrl = els.btnModalDownload.dataset.apkUrl;
+    const apkUrl = els.btnModalDownload.dataset.apkUrl || pendingApkUrl;
     if (apkUrl) startUpdateDownload(apkUrl);
   });
 
@@ -1011,6 +1030,7 @@ function bindEvents() {
 let pendingApkUrl = '';
 
 async function startUpdateDownload(apkUrl) {
+  els.updateModal?.classList.remove('hidden');
   els.btnModalDownload.disabled = true;
   els.btnModalDownload.textContent = 'Atualizando...';
   els.updateProgressWrap.classList.remove('hidden');
@@ -1103,6 +1123,21 @@ async function runUpdateCheck(manual = false) {
   }
 }
 
+function checkPostUpdatePopup() {
+  const storageKey = 'rsdev_last_app_version';
+  const prevVersion = localStorage.getItem(storageKey);
+  if (prevVersion && compareVersions(APP_VERSION, prevVersion) > 0) {
+    if (els.updatedModal && els.updatedModalInfo) {
+      els.updatedModalInfo.innerHTML =
+        `O aplicativo da <strong>RSDev</strong> foi atualizado com sucesso!<br><br>` +
+        `Versão anterior: <strong>v${escapeHtml(prevVersion)}</strong><br>` +
+        `Nova versão: <strong>v${escapeHtml(APP_VERSION)}</strong>`;
+      els.updatedModal.classList.remove('hidden');
+    }
+  }
+  localStorage.setItem(storageKey, APP_VERSION);
+}
+
 // Inicialização
 if ('serviceWorker' in navigator && !window.Capacitor) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -1119,4 +1154,5 @@ updateFardoTotalLabel();
 renderAll();
 refreshServerConnection();
 setInterval(refreshServerConnection, 15000);
+checkPostUpdatePopup();
 runUpdateCheck(false);
