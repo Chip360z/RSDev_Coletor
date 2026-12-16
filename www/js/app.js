@@ -1140,7 +1140,14 @@ function checkPostUpdatePopup() {
 
 // Inicialização
 if ('serviceWorker' in navigator && !window.Capacitor) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const isLocalDev = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (isLocalDev) {
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      regs.forEach((r) => r.unregister());
+    }).catch(() => {});
+  } else {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 if (els.appVersion) {
   els.appVersion.textContent = `v${APP_VERSION}`;
