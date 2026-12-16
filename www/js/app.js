@@ -471,7 +471,7 @@ async function exportFile(content, filename, mimeType) {
       await share.share({
         title: 'Exportar Auditoria ColetorPro',
         url: result.uri,
-        dialogTitle: 'Compartilhar arquivo de auditoria',
+        dialogTitle: 'tage arquivo de auditoria',
       });
       return;
     } catch (err) {
@@ -1029,7 +1029,24 @@ function bindEvents() {
 
 let pendingApkUrl = '';
 
+function notifySystem(title, body) {
+  showToast(body ? `${title} — ${body}` : title);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(title, {
+        body: body || '',
+        icon: 'assets/rsdev-logo.svg',
+      });
+    } catch {
+      // Ignora em WebViews sem suporte direto a Notification
+    }
+  }
+}
+
 async function startUpdateDownload(apkUrl) {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
   els.updateModal?.classList.remove('hidden');
   els.btnModalDownload.disabled = true;
   els.btnModalDownload.textContent = 'Atualizando...';
@@ -1084,7 +1101,6 @@ async function startUpdateDownload(apkUrl) {
   } finally {
     els.btnModalDownload.disabled = false;
     els.btnModalDownload.textContent = 'Baixar Novamente';
-    showToast('Download da atualização iniciado!');
   }
 }
 
@@ -1100,18 +1116,25 @@ async function runUpdateCheck(manual = false) {
 
     if (info.hasUpdate) {
       pendingApkUrl = info.apkUrl;
+      localStorage.setItem(
+        'rsdev_pending_update_notes',
+        JSON.stringify({ version: info.latestVersion, notes: info.notes || '' })
+      );
       els.appVersion.classList.add('has-update');
       els.appVersion.textContent = `v${info.currentVersion} • Novo`;
       els.updateStatusText.innerHTML = `Versão instalada: <strong>v${info.currentVersion}</strong> • Nova disponível: <strong>v${info.latestVersion}</strong>`;
       els.btnDownloadApk.href = info.apkUrl;
       els.btnDownloadApk.classList.remove('hidden');
 
-      els.updateModalInfo.innerHTML = `Versão atual: <strong>v${info.currentVersion}</strong><br>Nova versão: <strong>v${info.latestVersion}</strong><br>${escapeHtml(info.notes)}`;
+      els.updateModalInfo.innerHTML =
+        `Nova versão: <strong>v${escapeHtml(info.latestVersion)}</strong><br>` +
+        `<strong>Novidades:</strong> ${escapeHtml(info.notes)}`;
       els.btnModalDownload.dataset.apkUrl = info.apkUrl;
       els.updateProgressWrap.classList.add('hidden');
       els.updateProgressBar.style.width = '0%';
       els.btnModalDownload.textContent = 'Atualizar Agora';
       els.updateModal.classList.remove('hidden');
+      notifySystem('RSDev • Nova atualização', `Versão v${info.latestVersion} disponível.`);
     } else {
       els.appVersion.classList.remove('has-update');
       els.updateStatusText.innerHTML = `Versão instalada: <strong>v${info.currentVersion}</strong> (atualizado)`;
@@ -1123,17 +1146,39 @@ async function runUpdateCheck(manual = false) {
   }
 }
 
-function checkPostUpdatePopup() {
+async function getInstalledReleaseNotes() {
+  try {
+    if (res.ok) {
+      const meta = await res.json();
+      if (meta?.notes) return String(meta.notes);
+    }
+  } catch {
+    // Usa fallback salvo no navegador
+  }
+
+  try {
+    const pending = JSON.parse(localStorage.getItem('rsdev_pending_update_notes') || 'null');
+    if (pending?.notes) return String(pending.notes);
+  } catch {
+    // Ignora JSON inválido
+  }
+
+  return 'Melhorias e correções gerais do sistema.';
+}
+
+async function checkPostUpdatePopup() {
   const storageKey = 'rsdev_last_app_version';
   const prevVersion = localStorage.getItem(storageKey);
   if (prevVersion && compareVersions(APP_VERSION, prevVersion) > 0) {
+    const notes = await getInstalledReleaseNotes();
     if (els.updatedModal && els.updatedModalInfo) {
       els.updatedModalInfo.innerHTML =
         `O aplicativo da <strong>RSDev</strong> foi atualizado com sucesso!<br><br>` +
-        `Versão anterior: <strong>v${escapeHtml(prevVersion)}</strong><br>` +
-        `Nova versão: <strong>v${escapeHtml(APP_VERSION)}</strong>`;
-      els.updatedModal.classList.remove('hidden');
-    }
+        `Versão anterior: <strong>v${escapeHtml(prevVersion)}</strong> → ` +
+        `Nova versão: <strong>v${escapeHtml(APP_VERSION)}</strong><br><br>` +
+        `<strong>O que foi atualizado:</strong><br>${escapeHtml(notes)}`;
+    notifySystem('RSDev • Sistema Atualizado', `Atualizado para v${APP_VERSION}: ${notes}`);
+    localStorage.removeItem('rsdev_pending_update_notes');
   }
   localStorage.setItem(storageKey, APP_VERSION);
 }
