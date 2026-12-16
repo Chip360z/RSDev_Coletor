@@ -169,6 +169,13 @@ html, body {
   background-color: rgba(59, 130, 246, 0.16);
   color: #93c5fd;
   border: 1px solid rgba(59, 130, 246, 0.35);
+  cursor: pointer;
+}
+
+.badge-version.has-update {
+  background-color: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.5);
 }
 
 .badge-offline {
@@ -457,7 +464,7 @@ html, body {
 
 .btn-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
   gap: 8px;
 }
 
@@ -730,6 +737,44 @@ html, body {
   font-size: 0.82rem;
   font-family: monospace;
   white-space: pre-wrap;
+}
+
+.wifi-connected-info {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34d399;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.progress-wrap {
+  margin: 10px 0;
+}
+
+.progress-track {
+  width: 100%;
+  height: 12px;
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--primary));
+  transition: width 0.18s ease;
+}
+
+.progress-label {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 /* Bottom Navigation */

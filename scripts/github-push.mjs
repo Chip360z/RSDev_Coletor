@@ -27,9 +27,10 @@ function bumpSemver(version, type = 'patch') {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-function updateProjectVersion(bumpType) {
+function updateProjectVersion(bumpType, customMsg = '') {
   const pkgPath = path.resolve('package.json');
   const versionJsPath = path.resolve('www', 'js', 'version.js');
+  const versionJsonPath = path.resolve('www', 'version.json');
 
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   const oldVersion = pkg.version || '1.0.0';
@@ -38,6 +39,27 @@ function updateProjectVersion(bumpType) {
   pkg.version = newVersion;
   fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
   fs.writeFileSync(versionJsPath, `export const APP_VERSION = '${newVersion}';\n`, 'utf8');
+
+  let versionMeta = {
+    version: newVersion,
+    apkUrl: 'https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk',
+    releasesUrl: 'https://github.com/Chip360z/RSDev_Coletor/releases/latest',
+    notes: customMsg || 'Atualização do sistema',
+  };
+  if (fs.existsSync(versionJsonPath)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
+      versionMeta = {
+        ...existing,
+        version: newVersion,
+        notes: customMsg || existing.notes || 'Atualização do sistema',
+        updatedAt: new Date().toISOString(),
+      };
+    } catch {
+      // mantém padrão
+    }
+  }
+  fs.writeFileSync(versionJsonPath, JSON.stringify(versionMeta, null, 2) + '\n', 'utf8');
 
   console.log(`Versão atualizada: v${oldVersion} -> v${newVersion}`);
   return newVersion;
@@ -100,7 +122,7 @@ async function main() {
   }
 
   // 4. Atualiza a versão automaticamente antes do commit
-  const newVersion = updateProjectVersion(bumpArg?.toLowerCase() || 'patch');
+  const newVersion = updateProjectVersion(bumpArg?.toLowerCase() || 'patch', customMsg);
   const tagName = `v${newVersion}`;
 
   // 5. Adiciona arquivos e faz commit

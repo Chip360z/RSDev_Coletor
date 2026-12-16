@@ -3,6 +3,7 @@ const KEYS = {
   COUNTS: 'coletorpro_counts_v1',
   HISTORY: 'coletorpro_history_v1',
   SERVER_URL: 'coletorpro_server_url_v1',
+  AUTO_SYNC: 'rsdev_auto_sync_v1',
 };
 
 export function loadState() {
@@ -11,6 +12,7 @@ export function loadState() {
     counts: readJson(KEYS.COUNTS, {}),
     history: readJson(KEYS.HISTORY, []),
     serverUrl: localStorage.getItem(KEYS.SERVER_URL) || 'http://192.168.1.100:3000',
+    autoSync: localStorage.getItem(KEYS.AUTO_SYNC) === 'true',
   };
 }
 
@@ -28,6 +30,10 @@ export function saveHistory(history) {
 
 export function saveServerUrl(url) {
   localStorage.setItem(KEYS.SERVER_URL, url);
+}
+
+export function saveAutoSync(enabled) {
+  localStorage.setItem(KEYS.AUTO_SYNC, enabled ? 'true' : 'false');
 }
 
 function readJson(key, fallback) {

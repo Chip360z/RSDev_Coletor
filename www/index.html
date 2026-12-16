@@ -24,7 +24,7 @@
           </div>
         </div>
         <div class="header-badges">
-          <span id="app-version" class="badge badge-version">v1.0.0</span>
+          <button type="button" id="app-version" class="badge badge-version" title="Verificar atualizações">v1.0.0</button>
           <span id="status-badge" class="badge badge-offline">Offline</span>
         </div>
       </div>
@@ -214,17 +214,32 @@
         </div>
 
         <div class="card">
-          <h2>Sincronizar via Wi-Fi (ColetorPro Desktop)</h2>
-          <p class="help-text">Conecte o celular na mesma rede Wi-Fi do computador e informe o endereço do servidor local.</p>
-          <div class="scan-row">
-            <label for="server-url" class="field-label">URL do Servidor Desktop</label>
-            <input type="url" id="server-url" class="input" placeholder="http://192.168.1.100:3000" />
-          </div>
+          <h2>Sincronizar via Wi-Fi</h2>
+          <p class="help-text">Procura automaticamente o servidor na rede Wi-Fi em que o celular está conectado.</p>
+
+          <button type="button" id="btn-wifi-scan" class="btn btn-primary btn-block">
+            🔍 Procurar Servidor na Rede Wi-Fi
+          </button>
+
+          <div id="wifi-connected-info" class="wifi-connected-info hidden"></div>
+          <div id="wifi-found-list" class="item-list mt-sm hidden"></div>
+
           <div class="btn-grid mt-sm">
             <button type="button" id="btn-sync-pull" class="btn btn-accent">Baixar Carga</button>
             <button type="button" id="btn-sync-push" class="btn btn-primary">Enviar Auditoria</button>
           </div>
           <div id="sync-log" class="sync-log hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>Atualização do Aplicativo</h2>
+          <p class="help-text" id="update-status-text">
+            Versão instalada: <strong id="update-current-version">v1.0.0</strong>
+          </p>
+          <div class="btn-grid">
+            <button type="button" id="btn-check-update" class="btn btn-secondary">Verificar Atualização</button>
+            <a id="btn-download-apk" class="btn btn-accent hidden" href="#" target="_blank" rel="noopener noreferrer">Baixar APK Novo</a>
+          </div>
         </div>
       </section>
     </main>
@@ -267,6 +282,26 @@
 
   <!-- Toast de feedback -->
   <div id="toast" class="toast hidden"></div>
+
+  <!-- Modal de atualização disponível -->
+  <div id="update-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Nova Atualização Disponível</h3>
+        <button type="button" id="btn-close-update" class="btn btn-ghost btn-sm">Depois</button>
+      </div>
+      <p class="help-text" id="update-modal-info"></p>
+      <div id="update-progress-wrap" class="progress-wrap hidden">
+        <div class="progress-track">
+          <div id="update-progress-bar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div id="update-progress-text" class="progress-label">Preparando atualização... 0%</div>
+      </div>
+      <div class="btn-grid mt-sm">
+        <button type="button" id="btn-modal-download" class="btn btn-accent">Atualizar Agora</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="js/app.js"></script>
 </body>

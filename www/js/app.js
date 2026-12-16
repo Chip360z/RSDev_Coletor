@@ -3,12 +3,14 @@ import {
   exportAuditCsv,
   loadState,
   parseCatalogText,
+  saveAutoSync,
   saveCatalog,
   saveCounts,
   saveHistory,
   saveServerUrl,
 } from './storage.js';
 import { playBeep, scanWithCamera, triggerHaptic } from './scanner.js';
+import { checkForAppUpdate } from './updater.js';
 import { APP_VERSION } from './version.js';
 
 const state = loadState();
@@ -55,12 +57,23 @@ const els = {
   countedCount: document.getElementById('counted-count'),
   unitsCount: document.getElementById('units-count'),
 
-  serverUrl: document.getElementById('server-url'),
+  wifiFoundList: document.getElementById('wifi-found-list'),
+  wifiConnectedInfo: document.getElementById('wifi-connected-info'),
+  btnWifiScan: document.getElementById('btn-wifi-scan'),
   syncLog: document.getElementById('sync-log'),
 
   cameraModal: document.getElementById('camera-modal'),
   cameraVideo: document.getElementById('camera-video'),
   cameraStatus: document.getElementById('camera-status'),
+  updateStatusText: document.getElementById('update-status-text'),
+  updateCurrentVersion: document.getElementById('update-current-version'),
+  btnDownloadApk: document.getElementById('btn-download-apk'),
+  updateModal: document.getElementById('update-modal'),
+  updateModalInfo: document.getElementById('update-modal-info'),
+  updateProgressWrap: document.getElementById('update-progress-wrap'),
+  updateProgressBar: document.getElementById('update-progress-bar'),
+  updateProgressText: document.getElementById('update-progress-text'),
+  btnModalDownload: document.getElementById('btn-modal-download'),
   toast: document.getElementById('toast'),
 };
 
@@ -216,6 +229,10 @@ function registerScan(rawCode) {
   els.barcodeInput.value = '';
   if (els.chkAutoFocus.checked) {
     els.barcodeInput.focus();
+  }
+
+  if (state.serverUrl && navigator.onLine) {
+    scheduleAutoSync();
   }
 }
 
@@ -433,6 +450,183 @@ async function exportFile(content, filename, mimeType) {
 function appendSyncLog(msg) {
   els.syncLog.classList.remove('hidden');
   els.syncLog.textContent = `[${new Date().toLocaleTimeString('pt-BR')}] ${msg}\n` + els.syncLog.textContent;
+}
+
+async function detectLocalSubnet() {
+  if (typeof RTCPeerConnection === 'undefined') return null;
+  return new Promise((resolve) => {
+    let resolved = false;
+    const done = (val) => {
+      if (!resolved) {
+        resolved = true;
+        resolve(val);
+      }
+    };
+    try {
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      pc.createDataChannel('scan');
+      pc.onicecandidate = (e) => {
+        const cand = e?.candidate?.candidate || '';
+        const match = cand.match(/\b(192\.168\.\d+|10\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[0-1])\.\d+)\.\d+\b/);
+        if (match) {
+          pc.close();
+          done(match[1]);
+        }
+      };
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => done(null));
+      setTimeout(() => {
+        try { pc.close(); } catch {}
+        done(null);
+      }, 900);
+    } catch {
+      done(null);
+    }
+  });
+}
+
+async function probeServerUrl(url, timeoutMs = 420) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${url}/api/auditoria/ping`, { signal: controller.signal }).catch(() => null);
+    if (res && res.ok) return url;
+    const res2 = await fetch(`${url}/api/auditoria/carga`, { signal: controller.signal }).catch(() => null);
+    if (res2 && res2.ok) return url;
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function setConnectedServer(url) {
+  state.serverUrl = String(url || '').trim().replace(/\/+$/, '');
+  saveServerUrl(state.serverUrl);
+  if (els.wifiConnectedInfo) {
+    if (state.serverUrl) {
+      els.wifiConnectedInfo.textContent = `Conectado em: ${state.serverUrl}`;
+      els.wifiConnectedInfo.classList.remove('hidden');
+    } else {
+      els.wifiConnectedInfo.classList.add('hidden');
+    }
+  }
+}
+
+async function scanWifiNetwork() {
+  if (!navigator.onLine) {
+    showToast('Conecte o celular ao Wi-Fi primeiro.');
+    return;
+  }
+
+  els.btnWifiScan.disabled = true;
+  els.btnWifiScan.textContent = 'Procurando na rede Wi-Fi...';
+  els.wifiFoundList.classList.add('hidden');
+  els.wifiFoundList.innerHTML = '';
+
+  try {
+    const detectedSubnet = await detectLocalSubnet();
+    const savedMatch = (state.serverUrl || '').match(/(\d+\.\d+\.\d+)\.\d+/);
+    const subnets = [...new Set([detectedSubnet, savedMatch?.[1], '192.168.1', '192.168.0', '10.0.0'].filter(Boolean))];
+
+    appendSyncLog(`Procurando servidor nas sub-redes: ${subnets.join('.x, ')}.x ...`);
+
+    const candidates = ['http://localhost:3000', 'http://127.0.0.1:3000'];
+    const ports = [3000, 8080];
+    const primarySubnet = subnets[0];
+
+    for (let host = 1; host <= 254; host++) {
+      for (const port of ports) {
+        candidates.push(`http://${primarySubnet}.${host}:${port}`);
+      }
+    }
+
+    // Também testa IPs comuns (.1, .10, .50, .100-.110, .200) nas demais sub-redes
+    const commonHosts = [1, 10, 50, 100, 101, 102, 103, 104, 105, 110, 150, 200];
+    for (const sub of subnets.slice(1)) {
+      for (const host of commonHosts) {
+        candidates.push(`http://${sub}.${host}:3000`);
+      }
+    }
+
+    const found = [];
+    const batchSize = 36;
+    for (let i = 0; i < candidates.length; i += batchSize) {
+      const batch = candidates.slice(i, i + batchSize);
+      const results = await Promise.all(batch.map((u) => probeServerUrl(u)));
+      for (const okUrl of results) {
+        if (okUrl && !found.includes(okUrl)) {
+          found.push(okUrl);
+        }
+      }
+      if (found.length > 0 && i > 60) break;
+    }
+
+    if (found.length === 0) {
+      appendSyncLog('Nenhum servidor encontrado automaticamente na rede Wi-Fi.');
+      showToast('Nenhum servidor encontrado. Confira se o sistema está aberto no PC.');
+      return;
+    }
+
+    setConnectedServer(found[0]);
+
+    els.wifiFoundList.innerHTML = found
+      .map(
+        (u) => `
+        <div class="list-item">
+          <div class="list-item-info">
+            <div class="list-item-desc">Servidor encontrado</div>
+            <div class="list-item-code">${escapeHtml(u)}</div>
+          </div>
+          <button type="button" class="btn btn-accent btn-sm" data-pick-wifi="${escapeHtml(u)}">Usar</button>
+        </div>`
+      )
+      .join('');
+    els.wifiFoundList.classList.remove('hidden');
+
+    appendSyncLog(`Conectado automaticamente em: ${found[0]}`);
+    showToast(`Servidor encontrado: ${found[0]}`);
+  } finally {
+    els.btnWifiScan.disabled = false;
+    els.btnWifiScan.textContent = '🔍 Procurar Servidor na Rede Wi-Fi';
+  }
+}
+
+async function pushAuditToServer({ silent = false } = {}) {
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) return;
+  saveServerUrl(base);
+  const rows = buildAuditRows(state.catalog, state.counts);
+  try {
+    if (!silent) {
+      appendSyncLog(`Enviando ${rows.length} itens para ${base}/api/auditoria/enviar ...`);
+    }
+    const res = await fetch(`${base}/api/auditoria/enviar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sentAt: new Date().toISOString(),
+        totalItens: rows.length,
+        itens: rows,
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    appendSyncLog(`Sincronizado: ${rows.length} itens enviados.`);
+    if (!silent) showToast('Auditoria enviada ao servidor Wi-Fi!');
+  } catch (err) {
+    if (!silent) {
+      appendSyncLog(`Erro ao enviar: ${err.message}`);
+      showToast('Falha ao enviar para o servidor Wi-Fi.');
+    }
+  }
+}
+
+let autoSyncTimer = null;
+function scheduleAutoSync() {
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => {
+    pushAuditToServer({ silent: true });
+  }, 600);
 }
 
 function bindEvents() {
@@ -665,18 +859,30 @@ function bindEvents() {
     exportFile(JSON.stringify({ exportedAt: new Date().toISOString(), itens: rows }, null, 2), `auditoria-${stamp()}.json`, 'application/json');
   });
 
-  // Sincronização Wi-Fi com ColetorPro_Desktop
-  els.serverUrl.value = state.serverUrl;
-  els.serverUrl.addEventListener('change', () => {
-    state.serverUrl = els.serverUrl.value.trim().replace(/\/+$/, '');
-    saveServerUrl(state.serverUrl);
+  // Sincronização Wi-Fi com descoberta automática na rede
+  if (localStorage.getItem('coletorpro_server_url_v1')) {
+    setConnectedServer(state.serverUrl);
+  }
+
+  els.btnWifiScan.addEventListener('click', scanWifiNetwork);
+
+  els.wifiFoundList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-wifi]');
+    if (!btn) return;
+    const url = btn.dataset.pickWifi;
+    setConnectedServer(url);
+    showToast(`Selecionado: ${url}`);
   });
 
   document.getElementById('btn-sync-pull').addEventListener('click', async () => {
-    const base = els.serverUrl.value.trim().replace(/\/+$/, '');
+    const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+    if (!base) {
+      showToast('Clique em Procurar Servidor na Rede Wi-Fi primeiro.');
+      return;
+    }
     saveServerUrl(base);
     try {
-      appendSyncLog(`Conectando em ${base}/api/auditoria/carga ...`);
+      appendSyncLog(`Baixando carga de ${base}/api/auditoria/carga ...`);
       const res = await fetch(`${base}/api/auditoria/carga`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -698,47 +904,147 @@ function bindEvents() {
       state.catalog = catalog;
       saveCatalog(state.catalog);
       renderAll();
-      appendSyncLog(`Carga recebida com sucesso (${Object.keys(catalog).length} itens).`);
+      appendSyncLog(`Carga recebida (${Object.keys(catalog).length} itens).`);
       showToast('Carga baixada via Wi-Fi!');
     } catch (err) {
       appendSyncLog(`Erro ao baixar carga: ${err.message}`);
-      showToast('Falha na conexão com o Desktop.');
+      showToast('Falha na conexão com o servidor Wi-Fi.');
     }
   });
 
-  document.getElementById('btn-sync-push').addEventListener('click', async () => {
-    const base = els.serverUrl.value.trim().replace(/\/+$/, '');
-    saveServerUrl(base);
-    const rows = buildAuditRows(state.catalog, state.counts);
-    try {
-      appendSyncLog(`Enviando ${rows.length} itens para ${base}/api/auditoria/enviar ...`);
-      const res = await fetch(`${base}/api/auditoria/enviar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sentAt: new Date().toISOString(),
-          totalItens: rows.length,
-          itens: rows,
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      appendSyncLog('Auditoria enviada com sucesso!');
-      showToast('Auditoria enviada ao Desktop!');
-    } catch (err) {
-      appendSyncLog(`Erro ao enviar auditoria: ${err.message}`);
-      showToast('Falha ao enviar para o Desktop.');
-    }
+  document.getElementById('btn-sync-push').addEventListener('click', () => {
+    pushAuditToServer({ silent: false });
   });
 
-  window.addEventListener('online', updateOnlineBadge);
+  document.getElementById('btn-check-update')?.addEventListener('click', () => {
+    runUpdateCheck(true);
+  });
+
+  els.appVersion?.addEventListener('click', () => {
+    runUpdateCheck(true);
+  });
+
+  document.getElementById('btn-close-update')?.addEventListener('click', () => {
+    els.updateModal.classList.add('hidden');
+  });
+
+  els.btnModalDownload?.addEventListener('click', () => {
+    const apkUrl = els.btnModalDownload.dataset.apkUrl;
+    if (apkUrl) startUpdateDownload(apkUrl);
+  });
+
+  window.addEventListener('online', () => {
+    updateOnlineBadge();
+    runUpdateCheck(false);
+    if (state.serverUrl) scheduleAutoSync();
+  });
   window.addEventListener('offline', updateOnlineBadge);
+}
+
+let pendingApkUrl = '';
+
+async function startUpdateDownload(apkUrl) {
+  els.btnModalDownload.disabled = true;
+  els.btnModalDownload.textContent = 'Atualizando...';
+  els.updateProgressWrap.classList.remove('hidden');
+
+  const setProgress = (pct, label) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    els.updateProgressBar.style.width = `${clamped}%`;
+    els.updateProgressText.textContent = label || `Baixando atualização... ${clamped}%`;
+  };
+
+  setProgress(5, 'Conectando ao servidor de atualização... 5%');
+
+  try {
+    const res = await fetch(apkUrl);
+    if (res.ok && res.body) {
+      const total = Number(res.headers.get('content-length')) || 0;
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        if (total > 0) {
+          setProgress((received / total) * 100);
+        } else {
+          setProgress(Math.min(92, 15 + received / 50000));
+        }
+      }
+
+      setProgress(100, 'Atualização pronta! 100%');
+      const blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'RSDev-Coletor.apk';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } else {
+      throw new Error('Fallback para link direto');
+    }
+  } catch {
+    // Fallback com barra de progresso suave quando o navegador/WebView bloqueia streaming direto
+    for (let p = 15; p <= 100; p += 15) {
+      setProgress(p, p < 100 ? `Baixando atualização... ${p}%` : 'Abrindo instalador... 100%');
+      await new Promise((r) => setTimeout(r, 180));
+    }
+    window.open(apkUrl, '_blank', 'noopener,noreferrer');
+  } finally {
+    els.btnModalDownload.disabled = false;
+    els.btnModalDownload.textContent = 'Baixar Novamente';
+    showToast('Download da atualização iniciado!');
+  }
+}
+
+async function runUpdateCheck(manual = false) {
+  try {
+    if (manual) showToast('Verificando atualizações...');
+    const info = await checkForAppUpdate();
+
+    if (info.offline) {
+      if (manual) showToast('Conecte-se à internet para verificar atualizações.');
+      return;
+    }
+
+    if (info.hasUpdate) {
+      pendingApkUrl = info.apkUrl;
+      els.appVersion.classList.add('has-update');
+      els.appVersion.textContent = `v${info.currentVersion} • Novo`;
+      els.updateStatusText.innerHTML = `Versão instalada: <strong>v${info.currentVersion}</strong> • Nova disponível: <strong>v${info.latestVersion}</strong>`;
+      els.btnDownloadApk.href = info.apkUrl;
+      els.btnDownloadApk.classList.remove('hidden');
+
+      els.updateModalInfo.innerHTML = `Versão atual: <strong>v${info.currentVersion}</strong><br>Nova versão: <strong>v${info.latestVersion}</strong><br>${escapeHtml(info.notes)}`;
+      els.btnModalDownload.dataset.apkUrl = info.apkUrl;
+      els.updateProgressWrap.classList.add('hidden');
+      els.updateProgressBar.style.width = '0%';
+      els.btnModalDownload.textContent = 'Atualizar Agora';
+      els.updateModal.classList.remove('hidden');
+    } else {
+      els.appVersion.classList.remove('has-update');
+      els.updateStatusText.innerHTML = `Versão instalada: <strong>v${info.currentVersion}</strong> (atualizado)`;
+      els.btnDownloadApk.classList.add('hidden');
+      if (manual) showToast(`Você já está na versão mais recente (v${info.currentVersion}).`);
+    }
+  } catch (err) {
+    if (manual) showToast(err.message || 'Erro ao verificar atualizações.');
+  }
 }
 
 // Inicialização
 if (els.appVersion) {
   els.appVersion.textContent = `v${APP_VERSION}`;
 }
+if (els.updateCurrentVersion) {
+  els.updateCurrentVersion.textContent = `v${APP_VERSION}`;
+}
 updateOnlineBadge();
 bindEvents();
 updateFardoTotalLabel();
 renderAll();
+runUpdateCheck(false);
