@@ -16,7 +16,17 @@ Aplicativo Android (HTML/JS + Capacitor) para **bipagem e auditoria de estoque**
 - Node.js 18+
 - Android Studio (com Android SDK instalado) ou JDK 17 + Android Command Line Tools
 
-### Passos
+### Passos rápidos
+
+Dentro da pasta `ColetorPro_Mobile`, rode apenas:
+
+```bash
+npm run apk
+```
+
+O script instala as dependências (se necessário), cria/sincroniza o projeto Android, compila o APK e salva o arquivo pronto em `ColetorPro_Mobile/RSDev-Coletor.apk`.
+
+Se preferir abrir manualmente no Android Studio:
 
 1. Entre na pasta do projeto e instale as dependências:
    ```bash

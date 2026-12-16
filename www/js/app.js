@@ -1104,6 +1104,9 @@ async function runUpdateCheck(manual = false) {
 }
 
 // Inicialização
+if ('serviceWorker' in navigator && !window.Capacitor) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 if (els.appVersion) {
   els.appVersion.textContent = `v${APP_VERSION}`;
 }
