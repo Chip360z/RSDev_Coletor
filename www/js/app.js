@@ -9,6 +9,7 @@ import {
   saveServerUrl,
 } from './storage.js';
 import { playBeep, scanWithCamera, triggerHaptic } from './scanner.js';
+import { APP_VERSION } from './version.js';
 
 const state = loadState();
 let currentFilter = 'all';
@@ -16,6 +17,7 @@ let stopCameraFn = null;
 
 // Elementos principais
 const els = {
+  appVersion: document.getElementById('app-version'),
   statusBadge: document.getElementById('status-badge'),
   statTotalBips: document.getElementById('stat-total-bips'),
   statUnique: document.getElementById('stat-unique'),
@@ -733,6 +735,9 @@ function bindEvents() {
 }
 
 // Inicialização
+if (els.appVersion) {
+  els.appVersion.textContent = `v${APP_VERSION}`;
+}
 updateOnlineBadge();
 bindEvents();
 updateFardoTotalLabel();

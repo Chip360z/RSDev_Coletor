@@ -75,8 +75,10 @@ Na aba **Sincronizar**, informe o endereço do servidor local do desktop (ex.: `
    ```
    Na primeira execução, se o `origin` ainda não estiver configurado, o script pedirá a URL do seu repositório (ex.: `https://github.com/seu-usuario/ColetorPro_Mobile.git`).
 
-   Você também pode passar a URL e/ou mensagem de commit direto no comando:
+   Você também pode passar a URL, tipo de versão (`patch`, `minor`, `major`) e/ou mensagem de commit direto no comando:
    ```bash
-   npm run github:push -- https://github.com/seu-usuario/ColetorPro_Mobile.git "Versão inicial"
+   npm run github:push -- minor "Novo recurso de fardamento"
    ```
+
+   A cada execução de `npm run github:push`, a versão do app (`package.json` e `www/js/version.js`) é incrementada automaticamente (ex.: `1.0.0` → `1.0.1`), exibida no topo do app e enviada ao GitHub com uma tag (`v1.0.1`).
 

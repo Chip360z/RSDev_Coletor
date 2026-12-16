@@ -1,4 +1,6 @@
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 
@@ -14,10 +16,38 @@ function runCapture(cmd) {
   }
 }
 
+function bumpSemver(version, type = 'patch') {
+  const parts = String(version || '1.0.0')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const [major = 1, minor = 0, patch = 0] = parts;
+
+  if (type === 'major') return `${major + 1}.0.0`;
+  if (type === 'minor') return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+function updateProjectVersion(bumpType) {
+  const pkgPath = path.resolve('package.json');
+  const versionJsPath = path.resolve('www', 'js', 'version.js');
+
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const oldVersion = pkg.version || '1.0.0';
+  const newVersion = bumpSemver(oldVersion, bumpType);
+
+  pkg.version = newVersion;
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(versionJsPath, `export const APP_VERSION = '${newVersion}';\n`, 'utf8');
+
+  console.log(`Versão atualizada: v${oldVersion} -> v${newVersion}`);
+  return newVersion;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const repoArg = args.find((a) => a.startsWith('http://') || a.startsWith('https://') || a.startsWith('git@'));
-  const customMsg = args.filter((a) => a !== repoArg).join(' ').trim();
+  const bumpArg = args.find((a) => ['patch', 'minor', 'major'].includes(a.toLowerCase()));
+  const customMsg = args.filter((a) => a !== repoArg && a !== bumpArg).join(' ').trim();
 
   // 1. Garante repositório Git inicializado
   if (!runCapture('git rev-parse --is-inside-work-tree')) {
@@ -69,21 +99,32 @@ async function main() {
     rl.close();
   }
 
-  // 4. Adiciona arquivos e faz commit se houver alterações
+  // 4. Atualiza a versão automaticamente antes do commit
+  const newVersion = updateProjectVersion(bumpArg?.toLowerCase() || 'patch');
+  const tagName = `v${newVersion}`;
+
+  // 5. Adiciona arquivos e faz commit
   run('git add .');
   const status = runCapture('git status --porcelain');
   if (status) {
-    const msg = customMsg || `Atualização ColetorPro Mobile (${new Date().toISOString().slice(0, 16).replace('T', ' ')})`;
+    const msg = customMsg
+      ? `${tagName} - ${customMsg}`
+      : `${tagName} - Atualização ColetorPro Mobile`;
     run(`git commit -m "${msg.replace(/"/g, '\\"')}"`);
   } else {
     console.log('Nenhuma alteração nova para commit.');
   }
 
-  // 5. Envia para o GitHub
+  // 6. Cria tag da versão (se ainda não existir)
+  if (!runCapture(`git tag -l "${tagName}"`)) {
+    run(`git tag -a "${tagName}" -m "Versão ${newVersion}"`);
+  }
+
+  // 7. Envia código e tags para o GitHub
   const branch = runCapture('git branch --show-current') || 'main';
-  console.log(`Enviando para origin/${branch}...`);
-  run(`git push -u origin "${branch}"`);
-  console.log('Projeto enviado para o GitHub com sucesso!');
+  console.log(`Enviando ${tagName} para origin/${branch}...`);
+  run(`git push -u origin "${branch}" --tags`);
+  console.log(`Projeto atualizado para ${tagName} e enviado para o GitHub com sucesso!`);
 }
 
 main().catch((err) => {
