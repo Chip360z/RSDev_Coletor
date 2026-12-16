@@ -21,6 +21,8 @@ let stopCameraFn = null;
 const els = {
   appVersion: document.getElementById('app-version'),
   statusBadge: document.getElementById('status-badge'),
+  realtimeBar: document.getElementById('realtime-bar'),
+  realtimeBarFill: document.getElementById('realtime-bar-fill'),
   statTotalBips: document.getElementById('stat-total-bips'),
   statUnique: document.getElementById('stat-unique'),
   statDivergent: document.getElementById('stat-divergent'),
@@ -84,10 +86,49 @@ function showToast(msg) {
   showToast._timer = setTimeout(() => els.toast.classList.add('hidden'), 2600);
 }
 
-function updateOnlineBadge() {
-  const online = navigator.onLine;
-  els.statusBadge.textContent = online ? 'Wi-Fi / Online' : 'Offline';
-  els.statusBadge.className = `badge ${online ? 'badge-online' : 'badge-offline'}`;
+let serverConnected = false;
+
+function setRealtimeProgress(pct, active = true) {
+  if (!els.realtimeBar || !els.realtimeBarFill) return;
+  if (!active) {
+    els.realtimeBar.classList.add('hidden');
+    els.realtimeBarFill.style.width = '0%';
+    return;
+  }
+  els.realtimeBar.classList.remove('hidden');
+  els.realtimeBarFill.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+}
+
+function updateOnlineBadge(syncing = false) {
+  if (!navigator.onLine) {
+    serverConnected = false;
+    els.statusBadge.textContent = 'Offline';
+    els.statusBadge.className = 'badge badge-offline';
+    return;
+  }
+  if (syncing) {
+    els.statusBadge.textContent = 'Sincronizando...';
+    els.statusBadge.className = 'badge badge-online';
+    return;
+  }
+  if (serverConnected) {
+    els.statusBadge.textContent = '● Conectado';
+    els.statusBadge.className = 'badge badge-connected';
+    return;
+  }
+  els.statusBadge.textContent = 'Wi-Fi / Online';
+  els.statusBadge.className = 'badge badge-online';
+}
+
+async function refreshServerConnection() {
+  if (!navigator.onLine || !state.serverUrl) {
+    serverConnected = false;
+    updateOnlineBadge();
+    return;
+  }
+  const ok = await probeServerUrl(state.serverUrl, 1200);
+  serverConnected = Boolean(ok);
+  updateOnlineBadge();
 }
 
 function parseScannedPayload(raw) {
@@ -503,6 +544,8 @@ async function probeServerUrl(url, timeoutMs = 420) {
 function setConnectedServer(url) {
   state.serverUrl = String(url || '').trim().replace(/\/+$/, '');
   saveServerUrl(state.serverUrl);
+  serverConnected = Boolean(state.serverUrl);
+  updateOnlineBadge();
   if (els.wifiConnectedInfo) {
     if (state.serverUrl) {
       els.wifiConnectedInfo.textContent = `Conectado em: ${state.serverUrl}`;
@@ -551,6 +594,8 @@ async function scanWifiNetwork() {
 
     const found = [];
     const batchSize = 36;
+    updateOnlineBadge(true);
+    setRealtimeProgress(5, true);
     for (let i = 0; i < candidates.length; i += batchSize) {
       const batch = candidates.slice(i, i + batchSize);
       const results = await Promise.all(batch.map((u) => probeServerUrl(u)));
@@ -559,8 +604,11 @@ async function scanWifiNetwork() {
           found.push(okUrl);
         }
       }
+      setRealtimeProgress(Math.min(95, ((i + batchSize) / candidates.length) * 100), true);
       if (found.length > 0 && i > 60) break;
     }
+    setRealtimeProgress(100, true);
+    setTimeout(() => setRealtimeProgress(0, false), 450);
 
     if (found.length === 0) {
       appendSyncLog('Nenhum servidor encontrado automaticamente na rede Wi-Fi.');
@@ -598,6 +646,8 @@ async function pushAuditToServer({ silent = false } = {}) {
   saveServerUrl(base);
   const rows = buildAuditRows(state.catalog, state.counts);
   try {
+    updateOnlineBadge(true);
+    setRealtimeProgress(35, true);
     if (!silent) {
       appendSyncLog(`Enviando ${rows.length} itens para ${base}/api/auditoria/enviar ...`);
     }
@@ -611,13 +661,20 @@ async function pushAuditToServer({ silent = false } = {}) {
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    serverConnected = true;
+    setRealtimeProgress(100, true);
+    setTimeout(() => setRealtimeProgress(0, false), 400);
     appendSyncLog(`Sincronizado: ${rows.length} itens enviados.`);
     if (!silent) showToast('Auditoria enviada ao servidor Wi-Fi!');
   } catch (err) {
+    serverConnected = false;
+    setRealtimeProgress(0, false);
     if (!silent) {
       appendSyncLog(`Erro ao enviar: ${err.message}`);
       showToast('Falha ao enviar para o servidor Wi-Fi.');
     }
+  } finally {
+    updateOnlineBadge(false);
   }
 }
 
@@ -882,9 +939,12 @@ function bindEvents() {
     }
     saveServerUrl(base);
     try {
+      updateOnlineBadge(true);
+      setRealtimeProgress(30, true);
       appendSyncLog(`Baixando carga de ${base}/api/auditoria/carga ...`);
       const res = await fetch(`${base}/api/auditoria/carga`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setRealtimeProgress(75, true);
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.itens || [];
       const catalog = {};
@@ -904,11 +964,18 @@ function bindEvents() {
       state.catalog = catalog;
       saveCatalog(state.catalog);
       renderAll();
+      serverConnected = true;
+      setRealtimeProgress(100, true);
+      setTimeout(() => setRealtimeProgress(0, false), 400);
       appendSyncLog(`Carga recebida (${Object.keys(catalog).length} itens).`);
       showToast('Carga baixada via Wi-Fi!');
     } catch (err) {
+      serverConnected = false;
+      setRealtimeProgress(0, false);
       appendSyncLog(`Erro ao baixar carga: ${err.message}`);
       showToast('Falha na conexão com o servidor Wi-Fi.');
+    } finally {
+      updateOnlineBadge(false);
     }
   });
 
@@ -1047,4 +1114,6 @@ updateOnlineBadge();
 bindEvents();
 updateFardoTotalLabel();
 renderAll();
+refreshServerConnection();
+setInterval(refreshServerConnection, 15000);
 runUpdateCheck(false);
