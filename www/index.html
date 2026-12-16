@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>ColetorPro Auditoria</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="phone-notch" aria-hidden="true">
+      <span class="notch-speaker"></span>
+      <span class="notch-cam"></span>
+    </div>
+    <!-- Cabeçalho -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand-wrap">
+          <img src="assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
+          <div class="brand-text">
+            <h1><span class="brand-rsdev">RSDev</span> <span class="brand-sep">•</span> ColetorPro</h1>
+            <span class="subtitle" id="session-label">Auditoria de Estoque</span>
+          </div>
+        </div>
+        <div class="header-badges">
+          <span id="status-badge" class="badge badge-offline">Offline</span>
+        </div>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-item">
+          <span class="stat-value" id="stat-total-bips">0</span>
+          <span class="stat-label">Bipados</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value" id="stat-unique">0</span>
+          <span class="stat-label">SKUs</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value stat-warn" id="stat-divergent">0</span>
+          <span class="stat-label">Divergências</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="app-main">
+      <!-- ABA 1: BIPAR -->
+      <section id="tab-scan" class="tab-panel active">
+        <div class="card scan-card">
+          <div class="scan-row">
+            <label for="location-input" class="field-label">Localização / Rua (opcional)</label>
+            <input type="text" id="location-input" class="input" placeholder="Ex: A-01-03" autocomplete="off" />
+          </div>
+
+          <div class="scan-row">
+            <label for="barcode-input" class="field-label">Código de Barras ou QR Code da Mercadoria</label>
+            <div class="input-group">
+              <input
+                type="text"
+                id="barcode-input"
+                class="input input-lg"
+                placeholder="Bipe código de barras, QR Code ou digite..."
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                inputmode="text"
+                autofocus
+              />
+              <button type="button" id="btn-add-manual" class="btn btn-primary" title="Registrar código">OK</button>
+            </div>
+          </div>
+
+          <!-- Controle de Fardos / Fardamento -->
+          <div class="fardo-box">
+            <div class="fardo-header">
+              <label class="toggle-label">
+                <input type="checkbox" id="chk-fardo-mode" />
+                <span>Modo Fardo</span>
+              </label>
+              <span class="fardo-total" id="fardo-total-label">Total: <strong>1</strong> un.</span>
+            </div>
+
+            <div id="fardo-fields" class="fardo-fields hidden">
+              <div class="fardo-input-col">
+                <label for="fardo-qty" class="field-label">Qtd. Fardos</label>
+                <input type="number" id="fardo-qty" class="input input-sm" value="1" min="1" step="1" />
+              </div>
+              <span class="fardo-times">×</span>
+              <div class="fardo-input-col">
+                <label for="fardo-units" class="field-label">Un. por Fardo</label>
+                <input type="number" id="fardo-units" class="input input-sm" value="12" min="1" step="1" />
+              </div>
+            </div>
+            <div id="fardo-presets" class="fardo-presets hidden">
+              <button type="button" class="chip" data-fardo-units="6">Fardo 6</button>
+              <button type="button" class="chip" data-fardo-units="10">Fardo 10</button>
+              <button type="button" class="chip" data-fardo-units="12">Fardo 12</button>
+              <button type="button" class="chip" data-fardo-units="24">Fardo 24</button>
+            </div>
+          </div>
+
+          <div class="scan-controls">
+            <div class="qty-control" id="unit-qty-control">
+              <span class="field-label">Qtd avulsa:</span>
+              <div class="qty-stepper">
+                <button type="button" id="btn-qty-minus" class="btn btn-secondary btn-sm">-</button>
+                <input type="number" id="qty-step" class="input input-qty" value="1" min="1" step="1" />
+                <button type="button" id="btn-qty-plus" class="btn btn-secondary btn-sm">+</button>
+              </div>
+            </div>
+            <label class="toggle-label">
+              <input type="checkbox" id="chk-auto-focus" checked />
+              <span>Manter foco (leitor)</span>
+            </label>
+          </div>
+
+          <button type="button" id="btn-camera-scan" class="btn btn-accent btn-block btn-camera">
+            <span class="icon">📷</span> Ler Barras / QR Code
+          </button>
+        </div>
+
+        <!-- Último item bipado -->
+        <div id="last-scan-box" class="card last-scan hidden">
+          <div class="last-scan-header">
+            <span class="tag" id="last-scan-status">OK</span>
+            <span class="last-scan-time" id="last-scan-time"></span>
+          </div>
+          <div class="last-scan-body">
+            <div class="product-photo-lg" id="last-scan-photo-wrap">
+              <img id="last-scan-photo" alt="Foto do produto" class="hidden" />
+              <span class="photo-placeholder" id="last-scan-photo-empty">📦</span>
+            </div>
+            <div class="last-scan-details">
+              <div class="last-scan-company hidden" id="last-scan-company"></div>
+              <div class="last-scan-desc" id="last-scan-desc"></div>
+              <div class="last-scan-code" id="last-scan-code"></div>
+              <div class="last-scan-meta" id="last-scan-meta"></div>
+              <div class="last-scan-counts" id="last-scan-counts"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Histórico recente -->
+        <div class="section-header">
+          <h2>Últimas Bipagens</h2>
+          <button type="button" id="btn-undo-last" class="btn btn-ghost btn-sm">Desfazer última</button>
+        </div>
+        <div id="recent-list" class="item-list">
+          <div class="empty-state">Nenhuma bipagem registrada ainda.</div>
+        </div>
+      </section>
+
+      <!-- ABA 2: AUDITORIA -->
+      <section id="tab-audit" class="tab-panel">
+        <div class="card filter-card">
+          <input type="search" id="audit-search" class="input" placeholder="Buscar por código, SKU ou descrição..." />
+          <div class="filter-pills">
+            <button type="button" class="pill active" data-filter="all">Todos</button>
+            <button type="button" class="pill" data-filter="divergent">Divergentes</button>
+            <button type="button" class="pill" data-filter="missing">Faltando</button>
+            <button type="button" class="pill" data-filter="excess">Sobrando</button>
+            <button type="button" class="pill" data-filter="uncataloged">Não cadastrados</button>
+          </div>
+        </div>
+        <div id="audit-list" class="item-list">
+          <div class="empty-state">Sem itens para exibir.</div>
+        </div>
+      </section>
+
+      <!-- ABA 3: CARGA -->
+      <section id="tab-catalog" class="tab-panel">
+        <div class="card">
+          <h2>Importar Base de Estoque</h2>
+          <p class="help-text">
+            Importe um arquivo <strong>CSV</strong> ou <strong>TXT</strong> (separado por <code>;</code> ou <code>,</code>) com as colunas:
+            <code>codigo;sku;descricao;esperado;localizacao;empresa;foto</code>.
+          </p>
+          <label class="btn btn-primary btn-block file-btn">
+            Selecionar Arquivo CSV / TXT
+            <input type="file" id="file-import" accept=".csv,.txt,text/csv,text/plain" hidden />
+          </label>
+          <button type="button" id="btn-load-sample" class="btn btn-secondary btn-block mt-sm">
+            Carregar Base de Exemplo (Teste)
+          </button>
+        </div>
+
+        <div class="card">
+          <h2>Resumo da Sessão</h2>
+          <ul class="summary-list">
+            <li><span>Itens na base (carga):</span> <strong id="catalog-count">0</strong></li>
+            <li><span>Itens contados:</span> <strong id="counted-count">0</strong></li>
+            <li><span>Total de unidades bipadas:</span> <strong id="units-count">0</strong></li>
+          </ul>
+          <div class="danger-zone">
+            <button type="button" id="btn-clear-counts" class="btn btn-warning btn-block">Zerar Apenas Contagem</button>
+            <button type="button" id="btn-clear-all" class="btn btn-danger btn-block mt-sm">Limpar Tudo (Carga + Contagem)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: SINCRONIZAR / EXPORTAR -->
+      <section id="tab-sync" class="tab-panel">
+        <div class="card">
+          <h2>Exportar Auditoria</h2>
+          <p class="help-text">Gere o arquivo com todos os itens conferidos e divergências para importar no sistema.</p>
+          <div class="btn-grid">
+            <button type="button" id="btn-export-csv" class="btn btn-primary">Exportar CSV</button>
+            <button type="button" id="btn-export-txt" class="btn btn-secondary">Exportar TXT</button>
+            <button type="button" id="btn-export-json" class="btn btn-secondary">Exportar JSON</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Sincronizar via Wi-Fi (ColetorPro Desktop)</h2>
+          <p class="help-text">Conecte o celular na mesma rede Wi-Fi do computador e informe o endereço do servidor local.</p>
+          <div class="scan-row">
+            <label for="server-url" class="field-label">URL do Servidor Desktop</label>
+            <input type="url" id="server-url" class="input" placeholder="http://192.168.1.100:3000" />
+          </div>
+          <div class="btn-grid mt-sm">
+            <button type="button" id="btn-sync-pull" class="btn btn-accent">Baixar Carga</button>
+            <button type="button" id="btn-sync-push" class="btn btn-primary">Enviar Auditoria</button>
+          </div>
+          <div id="sync-log" class="sync-log hidden"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navegação Inferior -->
+    <nav class="bottom-nav">
+      <button type="button" class="nav-btn active" data-tab="tab-scan">
+        <span class="nav-icon">📦</span>
+        <span>Bipar</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-audit">
+        <span class="nav-icon">📋</span>
+        <span>Auditoria</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-catalog">
+        <span class="nav-icon">📥</span>
+        <span>Carga</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-sync">
+        <span class="nav-icon">🔄</span>
+        <span>Sincronizar</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Overlay para câmera Web (fallback quando não estiver no APK ML Kit) -->
+  <div id="camera-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Scanner (Barras / QR Code)</h3>
+        <button type="button" id="btn-close-camera" class="btn btn-ghost btn-sm">Fechar</button>
+      </div>
+      <div class="video-wrapper">
+        <video id="camera-video" playsinline autoplay muted></video>
+        <div class="scan-guide"></div>
+      </div>
+      <p id="camera-status" class="help-text text-center">Aponte a câmera para o código de barras ou QR Code</p>
+    </div>
+  </div>
+
+  <!-- Toast de feedback -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

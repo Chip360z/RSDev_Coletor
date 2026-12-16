@@ -1,0 +1,14 @@
+{
+  "appId": "com.coletorpro.mobile",
+  "appName": "ColetorPro Auditoria",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "plugins": {
+    "BarcodeScanner": {
+      "enableGoogleBarcodeScannerModule": true
+    }
+  }
+}
