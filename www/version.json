@@ -1,7 +1,7 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "apkUrl": "https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk",
   "releasesUrl": "https://github.com/Chip360z/RSDev_Coletor/releases/latest",
   "notes": "Corrige workflow de build APK",
-  "updatedAt": "2026-12-16T23:03:02.625Z"
+  "updatedAt": "2026-12-16T23:22:22.004Z"
 }
