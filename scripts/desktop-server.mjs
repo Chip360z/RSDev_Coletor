@@ -448,6 +448,11 @@ const server = http.createServer(async (req, res) => {
         employees: (db.employees || []).map(sanitizeEmployee),
         catalog: db.catalog || [],
         audits: db.audits || [],
+        romaneios: db.romaneios || [],
+        solicitacoes: db.solicitacoes || [],
+        rotas: db.rotas || [],
+        destinos: db.destinos || [],
+        sectorPermissions: db.sectorPermissions || null,
         serverIps: getLocalIps(),
         port: PORT,
         appVersion: sys.version,
@@ -541,6 +546,288 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Romaneios de separação (Mercadoria e Hortifrúti)
+    if (req.method === 'GET' && pathname === '/api/romaneios') {
+      const db = readDb();
+      sendJson(res, 200, { romaneios: db.romaneios || [] });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/romaneios') {
+      const body = await readBody(req);
+      const tipo = String(body.tipo || 'Mercadoria').trim();
+      const destino = String(body.destino || '').trim();
+      const itens = Array.isArray(body.itens) ? body.itens : [];
+      if (!destino || itens.length === 0) {
+        sendJson(res, 400, { error: 'Informe o destino e adicione pelo menos 1 item ao romaneio.' });
+        return;
+      }
+      const db = readDb();
+      const list = Array.isArray(db.romaneios) ? db.romaneios : [];
+      const rom = {
+        id: `ROM-${Date.now()}`,
+        numero: String(list.length + 1).padStart(4, '0'),
+        tipo,
+        destino,
+        empresaDados: body.empresaDados || {
+          empresa: destino,
+          cnpj: String(body.cnpj || '').trim(),
+          telefone: String(body.telefone || '').trim(),
+          endereco: String(body.endereco || '').trim(),
+          cidade: String(body.cidade || '').trim(),
+        },
+        responsavel: String(body.responsavel || 'Separador').trim(),
+        observacao: String(body.observacao || '').trim(),
+        itens,
+        status: 'Pendente',
+        createdAt: new Date().toISOString(),
+      };
+      db.romaneios = [rom, ...list];
+      writeDb(db);
+      broadcastDesktopEvent('romaneio-updated', { id: rom.id, numero: rom.numero });
+      sendJson(res, 201, { ok: true, romaneio: rom });
+      return;
+    }
+
+    if (req.method === 'PATCH' && pathname.startsWith('/api/romaneios/')) {
+      const id = decodeURIComponent(pathname.replace('/api/romaneios/', ''));
+      const body = await readBody(req);
+      const db = readDb();
+      const rom = (db.romaneios || []).find((r) => r.id === id);
+      if (!rom) {
+        sendJson(res, 404, { error: 'Romaneio não encontrado.' });
+        return;
+      }
+      if (body.status) rom.status = String(body.status);
+      rom.updatedAt = new Date().toISOString();
+      writeDb(db);
+      sendJson(res, 200, { ok: true, romaneio: rom });
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/romaneios/')) {
+      const id = decodeURIComponent(pathname.replace('/api/romaneios/', ''));
+      const db = readDb();
+      db.romaneios = (db.romaneios || []).filter((r) => r.id !== id);
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // Solicitações de mercadorias de outras empresas / filiais para o estoque
+    if (req.method === 'GET' && pathname === '/api/solicitacoes') {
+      const db = readDb();
+      sendJson(res, 200, { solicitacoes: db.solicitacoes || [] });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/solicitacoes') {
+      const body = await readBody(req);
+      const empresaSolicitante = String(body.empresaSolicitante || '').trim();
+      const solicitanteNome = String(body.solicitanteNome || '').trim();
+      const itens = Array.isArray(body.itens) ? body.itens : [];
+      if (!empresaSolicitante || !solicitanteNome || !itens.length) {
+        sendJson(res, 400, { error: 'Informe a empresa, o nome do funcionário e pelo menos 1 item.' });
+        return;
+      }
+      const db = readDb();
+      const list = Array.isArray(db.solicitacoes) ? db.solicitacoes : [];
+      const numero = String(list.length + 1).padStart(4, '0');
+      const sol = {
+        id: `SOL-${Date.now()}`,
+        numero,
+        empresaSolicitante,
+        solicitanteNome,
+        solicitanteContato: String(body.solicitanteContato || '').trim(),
+        categoria: String(body.categoria || 'Mercadoria + Hortifrúti').trim(),
+        prioridade: String(body.prioridade || 'Normal').trim(),
+        observacao: String(body.observacao || '').trim(),
+        itens,
+        status: 'Pendente',
+        createdAt: new Date().toISOString(),
+      };
+      db.solicitacoes = [sol, ...list];
+
+      // Registra também os itens da solicitação nas movimentações / auditoria de estoque
+      const nowIso = sol.createdAt;
+      const catalogList = Array.isArray(db.catalog) ? db.catalog : [];
+      const auditItens = itens.map((it, idx) => {
+        const desc = String(it.descricao || '').trim();
+        const catMatch = catalogList.find((p) => String(p.descricao || p.description || '').toLowerCase() === desc.toLowerCase());
+        const unit = String(it.unidade || 'UNIDADE');
+        const cat = sol.categoria === 'Hortifrúti'
+          ? 'Hortifrúti'
+          : (sol.categoria === 'Descartáveis' ? 'Descartáveis' : (/^(kg|g)$/i.test(unit) ? 'Hortifrúti' : (catMatch?.categoria || 'Seco')));
+        const qty = Number(it.quantidade) || 0;
+        return {
+          code: catMatch?.codigo || catMatch?.code || `SOL-${numero}-${idx + 1}`,
+          description: desc,
+          category: cat,
+          location: empresaSolicitante,
+          unit: cat === 'Hortifrúti' ? (/^g$/i.test(unit) ? 'g' : 'kg') : '',
+          unitType: unit,
+          movement: 'saida',
+          expected: qty,
+          counted: qty,
+          entries: 0,
+          exits: qty,
+          fardos: 0,
+          diff: 0,
+          status: 'ok',
+          operatorName: `${solicitanteNome} (${empresaSolicitante})`,
+          updatedAt: nowIso,
+        };
+      });
+      const audits = Array.isArray(db.audits) ? db.audits : [];
+      audits.unshift({
+        id: `AUD-SOL-${Date.now()}`,
+        sentAt: nowIso,
+        operador: { nome: `${solicitanteNome} (${empresaSolicitante})` },
+        totalItens: auditItens.length,
+        itens: auditItens,
+      });
+      db.audits = audits.slice(0, 100);
+
+      writeDb(db);
+      broadcastDesktopEvent('solicitacao', { id: sol.id, numero: sol.numero, empresaSolicitante: sol.empresaSolicitante });
+      sendJson(res, 201, { ok: true, solicitacao: sol });
+      return;
+    }
+
+    if (req.method === 'PATCH' && pathname.startsWith('/api/solicitacoes/')) {
+      const id = decodeURIComponent(pathname.replace('/api/solicitacoes/', ''));
+      const body = await readBody(req);
+      const db = readDb();
+      const sol = (db.solicitacoes || []).find((s) => s.id === id);
+      if (!sol) {
+        sendJson(res, 404, { error: 'Solicitação não encontrada.' });
+        return;
+      }
+      if (body.status) sol.status = String(body.status);
+      if (body.romaneioId) sol.romaneioId = String(body.romaneioId);
+      if (body.recebidoPorCD) sol.recebidoPorCD = String(body.recebidoPorCD);
+      if (body.recebidoEm) sol.recebidoEm = String(body.recebidoEm);
+      if (body.liberacaoStatus !== undefined) sol.liberacaoStatus = String(body.liberacaoStatus);
+      if (body.liberacaoSolicitadaPor !== undefined) sol.liberacaoSolicitadaPor = String(body.liberacaoSolicitadaPor);
+      if (body.liberacaoSolicitadaEm !== undefined) sol.liberacaoSolicitadaEm = String(body.liberacaoSolicitadaEm);
+      if (body.chefeAprovador !== undefined) sol.chefeAprovador = String(body.chefeAprovador);
+      if (body.liberacaoAprovadaEm !== undefined) sol.liberacaoAprovadaEm = String(body.liberacaoAprovadaEm);
+      if (body.despacho && typeof body.despacho === 'object') sol.despacho = body.despacho;
+      sol.updatedAt = new Date().toISOString();
+      writeDb(db);
+      sendJson(res, 200, { ok: true, solicitacao: sol });
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/solicitacoes/')) {
+      const id = decodeURIComponent(pathname.replace('/api/solicitacoes/', ''));
+      const db = readDb();
+      db.solicitacoes = (db.solicitacoes || []).filter((s) => s.id !== id);
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // Rotas de motoristas criadas pelo Chefe
+    if (req.method === 'GET' && pathname === '/api/rotas') {
+      const db = readDb();
+      sendJson(res, 200, { rotas: db.rotas || [] });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/rotas') {
+      const body = await readBody(req);
+      const motorista = String(body.motorista || '').trim();
+      const locais = Array.isArray(body.locais) ? body.locais : [];
+      if (!motorista || !locais.length) {
+        sendJson(res, 400, { error: 'Informe o motorista e pelo menos 1 local de entrega.' });
+        return;
+      }
+      const db = readDb();
+      const list = Array.isArray(db.rotas) ? db.rotas : [];
+      const numero = String(list.length + 1).padStart(4, '0');
+      const rota = {
+        id: `ROTA-${Date.now()}`,
+        numero,
+        chefeNome: String(body.chefeNome || 'Gestor / Chefe').trim(),
+        dataRota: String(body.dataRota || new Date().toISOString().slice(0, 10)).trim(),
+        turno: String(body.turno || 'Manhã').trim(),
+        motorista,
+        motoristaTel: String(body.motoristaTel || '').trim(),
+        placa: String(body.placa || '').trim(),
+        ajudantes: String(body.ajudantes || '').trim(),
+        locais,
+        status: 'Liberada pelo Chefe',
+        createdAt: new Date().toISOString(),
+      };
+      db.rotas = [rota, ...list];
+      writeDb(db);
+      sendJson(res, 201, { ok: true, rota });
+      return;
+    }
+
+    if (req.method === 'PATCH' && pathname.startsWith('/api/rotas/')) {
+      const id = decodeURIComponent(pathname.replace('/api/rotas/', ''));
+      const body = await readBody(req);
+      const db = readDb();
+      const rota = (db.rotas || []).find((r) => r.id === id);
+      if (!rota) {
+        sendJson(res, 404, { error: 'Rota não encontrada.' });
+        return;
+      }
+      if (body.status) rota.status = String(body.status);
+      rota.updatedAt = new Date().toISOString();
+      writeDb(db);
+      sendJson(res, 200, { ok: true, rota });
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/rotas/')) {
+      const id = decodeURIComponent(pathname.replace('/api/rotas/', ''));
+      const db = readDb();
+      db.rotas = (db.rotas || []).filter((r) => r.id !== id);
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // Cadastro de empresas/localidades de destino
+    if (req.method === 'POST' && pathname === '/api/desktop/destinos') {
+      const body = await readBody(req);
+      const empresa = String(body.empresa || '').trim();
+      if (!empresa) {
+        sendJson(res, 400, { error: 'Informe o nome da empresa de destino.' });
+        return;
+      }
+      const db = readDb();
+      const list = Array.isArray(db.destinos) ? db.destinos : [];
+      const dest = {
+        id: `DEST-${Date.now()}`,
+        empresa,
+        cnpj: String(body.cnpj || '').trim(),
+        telefone: String(body.telefone || '').trim(),
+        endereco: String(body.endereco || '').trim(),
+        cidade: String(body.cidade || '').trim(),
+        createdAt: new Date().toISOString(),
+      };
+      const idx = list.findIndex((d) => d.empresa.toLowerCase() === empresa.toLowerCase());
+      if (idx >= 0) list[idx] = { ...list[idx], ...dest, id: list[idx].id };
+      else list.unshift(dest);
+      db.destinos = list;
+      writeDb(db);
+      sendJson(res, 201, { ok: true, destino: dest });
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/desktop/destinos/')) {
+      const id = decodeURIComponent(pathname.replace('/api/desktop/destinos/', ''));
+      const db = readDb();
+      db.destinos = (db.destinos || []).filter((d) => d.id !== id);
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
     // Salvar carga enviada pelo Desktop
     if (req.method === 'POST' && pathname === '/api/desktop/carga') {
       const body = await readBody(req);
@@ -552,10 +839,173 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Cadastrar ou atualizar produto individual no sistema
+    if (req.method === 'POST' && pathname === '/api/desktop/produtos') {
+      const body = await readBody(req);
+      const codigo = String(body.codigo || '').trim();
+      const descricao = String(body.descricao || '').trim();
+      if (!codigo || !descricao) {
+        sendJson(res, 400, { error: 'Informe o código e a descrição do produto.' });
+        return;
+      }
+      const db = readDb();
+      const list = Array.isArray(db.catalog) ? db.catalog : [];
+      const prod = {
+        codigo,
+        sku: String(body.sku || '').trim(),
+        descricao,
+        categoria: String(body.categoria || 'Seco').trim(),
+        unidade: String(body.unidade || 'UNIDADE').trim(),
+        esperado: Number(body.esperado) || 0,
+        localizacao: String(body.localizacao || '').trim(),
+        empresa: String(body.empresa || '').trim(),
+        valor: Number(body.valor) || 0,
+        dataCompra: String(body.dataCompra || '').trim(),
+        foto: String(body.foto || '').trim(),
+        updatedAt: new Date().toISOString(),
+      };
+      const idx = list.findIndex((p) => String(p.codigo || p.code) === codigo);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...prod };
+      } else {
+        list.unshift(prod);
+      }
+      db.catalog = list;
+      writeDb(db);
+      sendJson(res, 201, { ok: true, product: prod });
+      return;
+    }
+
+    // Busca automática de produto por código de barras na internet (OpenFoodFacts / OpenProductsFacts / UPCitemdb)
+    if (req.method === 'GET' && pathname === '/api/produto/lookup') {
+      const code = String(url.searchParams.get('code') || '').trim();
+      const shouldSave = url.searchParams.get('save') !== '0';
+      if (!code) {
+        sendJson(res, 400, { found: false, error: 'Código não informado.' });
+        return;
+      }
+      const db = readDb();
+      const list = Array.isArray(db.catalog) ? db.catalog : [];
+      const existing = list.find((p) => String(p.codigo || p.code) === code);
+      if (existing) {
+        sendJson(res, 200, { found: true, source: 'local', produto: existing });
+        return;
+      }
+
+      let foundProd = null;
+      let source = '';
+
+      // 1. OpenFoodFacts + OpenProductsFacts
+      for (const apiBase of [
+        { name: 'OpenFoodFacts', url: `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` },
+        { name: 'OpenProductsFacts', url: `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(code)}.json` },
+      ]) {
+        if (foundProd) break;
+        try {
+          const r = await fetch(apiBase.url, { signal: AbortSignal.timeout(4500) });
+          if (r.ok) {
+            const j = await r.json();
+            const p = j?.product;
+            const nome = String(p?.product_name_pt || p?.product_name || p?.generic_name_pt || p?.generic_name || '').trim();
+            if (j?.status === 1 && nome) {
+              const catRaw = String(p?.categories || '').toLowerCase();
+              const categoria = /(descart|copo|sacola|embalag|talher)/.test(catRaw)
+                ? 'Descartáveis'
+                : (/(fruta|verdura|legume|hortifruti)/.test(catRaw) ? 'Hortifrúti' : 'Seco');
+              foundProd = {
+                codigo: code,
+                sku: '',
+                descricao: nome,
+                categoria,
+                unidade: 'UNIDADE',
+                esperado: 0,
+                localizacao: '',
+                empresa: String(p?.brands || '').split(',')[0].trim(),
+                foto: String(p?.image_front_small_url || p?.image_url || '').trim(),
+                updatedAt: new Date().toISOString(),
+              };
+              source = apiBase.name;
+            }
+          }
+        } catch {
+          // tenta próxima fonte
+        }
+      }
+
+      // 2. Fallback UPCitemdb
+      if (!foundProd) {
+        try {
+          const r = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`, {
+            signal: AbortSignal.timeout(4500),
+          });
+          if (r.ok) {
+            const j = await r.json();
+            const item = j?.items?.[0];
+            if (item?.title) {
+              foundProd = {
+                codigo: code,
+                sku: '',
+                descricao: String(item.title).trim(),
+                categoria: 'Seco',
+                unidade: 'UNIDADE',
+                esperado: 0,
+                localizacao: '',
+                empresa: String(item.brand || '').trim(),
+                foto: String(item.images?.[0] || '').trim(),
+                updatedAt: new Date().toISOString(),
+              };
+              source = 'UPCitemdb';
+            }
+          }
+        } catch {
+          // ignora
+        }
+      }
+
+      if (!foundProd) {
+        sendJson(res, 200, { found: false });
+        return;
+      }
+
+      if (shouldSave) {
+        list.unshift(foundProd);
+        db.catalog = list;
+        writeDb(db);
+      }
+      sendJson(res, 200, { found: true, source, produto: foundProd });
+      return;
+    }
+
+    // Remover produto cadastrado
+    if (req.method === 'DELETE' && pathname.startsWith('/api/desktop/produtos/')) {
+      const codigo = decodeURIComponent(pathname.replace('/api/desktop/produtos/', ''));
+      const db = readDb();
+      db.catalog = (db.catalog || []).filter((p) => String(p.codigo || p.code) !== codigo);
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // Configuração de permissões por setor (Área Administrativa)
+    if (req.method === 'GET' && pathname === '/api/desktop/sector-permissions') {
+      const db = readDb();
+      sendJson(res, 200, { sectorPermissions: db.sectorPermissions || null });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/desktop/sector-permissions') {
+      const body = await readBody(req);
+      const db = readDb();
+      db.sectorPermissions = body?.sectorPermissions || {};
+      writeDb(db);
+      sendJson(res, 200, { ok: true, sectorPermissions: db.sectorPermissions });
+      return;
+    }
+
     // Configuração do Banco de Dados / ERP da empresa
     if (req.method === 'GET' && pathname === '/api/desktop/db-config') {
       const db = readDb();
-      const cfg = db.dbConfig || { type: 'local', host: '', port: '', database: '', username: '', apiUrl: '', autoSync: false };
+      const cfg = db.dbConfig || { type: 'local', host: '', port: '', database: '', username: '', apiUrl: '', pullUrl: '', autoSync: false };
       sendJson(res, 200, {
         type: cfg.type || 'local',
         host: cfg.host || '',
@@ -564,6 +1014,7 @@ const server = http.createServer(async (req, res) => {
         username: cfg.username || '',
         hasPassword: Boolean(cfg.password),
         apiUrl: cfg.apiUrl || '',
+        pullUrl: cfg.pullUrl || '',
         hasApiToken: Boolean(cfg.apiToken),
         autoSync: Boolean(cfg.autoSync),
         updatedAt: cfg.updatedAt || null,
@@ -583,12 +1034,107 @@ const server = http.createServer(async (req, res) => {
         username: String(body.username || '').trim(),
         password: body.password ? String(body.password) : (prev.password || ''),
         apiUrl: String(body.apiUrl || '').trim(),
+        pullUrl: String(body.pullUrl || '').trim(),
         apiToken: body.apiToken ? String(body.apiToken).trim() : (prev.apiToken || ''),
         autoSync: Boolean(body.autoSync),
         updatedAt: new Date().toISOString(),
       };
       writeDb(db);
       sendJson(res, 200, { ok: true, message: 'Configuração do banco salva com sucesso.' });
+      return;
+    }
+
+    // Puxar produtos, empresas de destino e funcionários do banco/API da empresa
+    if (req.method === 'POST' && pathname === '/api/desktop/db-pull') {
+      const body = await readBody(req);
+      const db = readDb();
+      const cfg = { ...(db.dbConfig || {}), ...(body || {}) };
+      const targetUrl = String(cfg.pullUrl || cfg.apiUrl || '').trim();
+      if (!targetUrl) {
+        sendJson(res, 400, { error: 'Informe a URL de consulta / API da empresa para puxar os dados.' });
+        return;
+      }
+      try {
+        const headers = {};
+        const token = cfg.apiToken || db.dbConfig?.apiToken;
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const resp = await fetch(targetUrl, { method: 'GET', headers });
+        if (!resp.ok) {
+          sendJson(res, 502, { error: `Servidor da empresa retornou HTTP ${resp.status}.` });
+          return;
+        }
+        const payload = await resp.json();
+        const prods = Array.isArray(payload) ? payload : (payload.produtos || payload.catalog || payload.itens || []);
+        const dests = Array.isArray(payload?.destinos || payload?.empresas) ? (payload.destinos || payload.empresas) : [];
+
+        const catalog = Array.isArray(db.catalog) ? db.catalog : [];
+        let prodCount = 0;
+        for (const p of prods) {
+          const codigo = String(p.codigo || p.code || '').trim();
+          const descricao = String(p.descricao || p.description || '').trim();
+          if (!codigo || !descricao) continue;
+          const idx = catalog.findIndex((c) => String(c.codigo || c.code) === codigo);
+          const item = {
+            codigo,
+            sku: String(p.sku || '').trim(),
+            descricao,
+            categoria: String(p.categoria || p.category || 'Seco'),
+            unidade: String(p.unidade || p.unit || 'UNIDADE'),
+            esperado: Number(p.esperado ?? p.expected ?? 0) || 0,
+            localizacao: String(p.localizacao || p.location || ''),
+            empresa: String(p.empresa || p.company || ''),
+            updatedAt: new Date().toISOString(),
+          };
+          if (idx >= 0) catalog[idx] = { ...catalog[idx], ...item };
+          else catalog.unshift(item);
+          prodCount++;
+        }
+        db.catalog = catalog;
+
+        const destinos = Array.isArray(db.destinos) ? db.destinos : [];
+        let destCount = 0;
+        for (const d of dests) {
+          const empresa = String(d.empresa || d.nome || '').trim();
+          if (!empresa) continue;
+          const idx = destinos.findIndex((x) => x.empresa.toLowerCase() === empresa.toLowerCase());
+          const entry = {
+            id: idx >= 0 ? destinos[idx].id : `DEST-${Date.now()}-${destCount}`,
+            empresa,
+            cnpj: String(d.cnpj || '').trim(),
+            telefone: String(d.telefone || '').trim(),
+            endereco: String(d.endereco || '').trim(),
+            cidade: String(d.cidade || '').trim(),
+            createdAt: new Date().toISOString(),
+          };
+          if (idx >= 0) destinos[idx] = entry;
+          else destinos.unshift(entry);
+          destCount++;
+        }
+        db.destinos = destinos;
+        writeDb(db);
+        sendJson(res, 200, {
+          ok: true,
+          message: `Importado do banco da empresa: ${prodCount} produto(s) e ${destCount} empresa(s) de destino.`,
+        });
+      } catch (err) {
+        sendJson(res, 502, { error: `Erro ao buscar dados da empresa: ${err.message}` });
+      }
+      return;
+    }
+
+    // Limpar dados de teste salvos no banco
+    if (req.method === 'POST' && pathname === '/api/desktop/clear-test') {
+      const db = readDb();
+      const testCodes = new Set(['7891000100103', '7891000200209', 'HF-TOMATE', 'DESC-COPO200']);
+      const isTestObj = (obj) => /\(teste\)|\[teste\]|operador teste|separador teste|funcionário teste|chefe teste/i.test(JSON.stringify(obj || {}));
+      db.audits = (db.audits || []).filter((a) => !isTestObj(a) && !String(a.id || '').startsWith('AUD-TEST'));
+      db.romaneios = (db.romaneios || []).filter((r) => !isTestObj(r) && !String(r.id || '').startsWith('ROM-T'));
+      db.catalog = (db.catalog || []).filter((p) => !isTestObj(p) && !testCodes.has(String(p.codigo || p.code || '')));
+      db.destinos = (db.destinos || []).filter((d) => !isTestObj(d));
+      db.solicitacoes = (db.solicitacoes || []).filter((s) => !isTestObj(s) && !String(s.id || '').startsWith('SOL-T'));
+      db.rotas = (db.rotas || []).filter((r) => !isTestObj(r) && !String(r.id || '').startsWith('ROTA-T'));
+      writeDb(db);
+      sendJson(res, 200, { ok: true, message: 'Dados de teste removidos com sucesso.' });
       return;
     }
 

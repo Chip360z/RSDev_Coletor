@@ -10,6 +10,18 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <!-- Marca d'água anti-plágio -->
+  <div id="rsdev-watermark" aria-hidden="true" style="position:fixed; inset:0; z-index:9999; pointer-events:none; user-select:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; opacity:0.13;">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="140" height="140">
+      <rect x="2" y="2" width="60" height="60" rx="15" fill="none" stroke="#10b981" stroke-width="3.2" />
+      <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+      <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#cbd5e1" text-anchor="middle">RS</text>
+      <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+    </svg>
+    <span style="font-family:Arial,sans-serif; font-size:1.05rem; font-weight:800; letter-spacing:1.5px; color:#cbd5e1;">RSDev Tecnologia Automação</span>
+  </div>
   <div id="app">
     <div class="phone-notch" aria-hidden="true">
       <span class="notch-speaker"></span>
@@ -240,6 +252,69 @@
         </div>
       </section>
 
+      <!-- ABA 2B: COLETA DESCARTÁVEIS -->
+      <section id="tab-descartaveis" class="tab-panel">
+        <div class="card">
+          <h2>🥤 Coleta de Descartáveis</h2>
+          <p class="help-text">Selecione o descartável, leia o código ou informe a quantidade.</p>
+
+          <div class="scan-row">
+            <label for="desc-item-input" class="field-label">Item Descartável ou Código</label>
+            <div class="input-group">
+              <input type="text" id="desc-item-input" class="input" placeholder="Ex: Copo 200ml, Sacola, Marmitex ou código" autocomplete="off" />
+              <button type="button" id="btn-desc-camera" class="btn btn-secondary" title="Ler código pela câmera">📷</button>
+            </div>
+            <div id="desc-suggestions" class="hf-suggestions hidden"></div>
+            <div id="desc-stock-info" class="wifi-connected-info hidden"></div>
+          </div>
+
+          <div class="hf-form-row">
+            <div class="hf-col">
+              <label for="desc-qty-input" class="field-label">Quantidade</label>
+              <input type="number" id="desc-qty-input" class="input" value="1" min="0.001" step="0.001" inputmode="decimal" />
+            </div>
+            <div class="hf-col-unit">
+              <label for="desc-unit-select" class="field-label">Unidade</label>
+              <select id="desc-unit-select" class="input">
+                <option value="Unidade">Unidade (Un)</option>
+                <option value="Pacote">Pacote (Pct)</option>
+                <option value="Caixa">Caixa (Cx)</option>
+                <option value="Fardo">Fardo (Fd)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="hf-presets" id="desc-qty-presets">
+            <button type="button" class="chip" data-desc-add="1">+1</button>
+            <button type="button" class="chip" data-desc-add="5">+5</button>
+            <button type="button" class="chip" data-desc-add="10">+10</button>
+            <button type="button" class="chip" data-desc-add="50">+50</button>
+            <button type="button" class="chip" data-desc-add="100">+100</button>
+          </div>
+
+          <div class="scan-row mt-sm">
+            <label for="desc-location-input" class="field-label">Setor / Prateleira (opcional)</label>
+            <input type="text" id="desc-location-input" class="input" placeholder="Ex: Prateleira D-01 / Depósito" autocomplete="off" />
+          </div>
+
+          <div class="btn-grid mt-sm">
+            <button type="button" id="btn-desc-add" class="btn btn-accent">
+              ➕ Somar Quantidade
+            </button>
+            <button type="button" id="btn-desc-set" class="btn btn-primary">
+              📦 Atualizar Estoque
+            </button>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>Estoque Descartáveis (Auditoria)</h2>
+        </div>
+        <div id="desc-recent-list" class="item-list">
+          <div class="empty-state">Nenhum item descartável no estoque ainda.</div>
+        </div>
+      </section>
+
       <!-- ABA 3: AUDITORIA -->
       <section id="tab-audit" class="tab-panel">
         <div class="card filter-card">
@@ -248,6 +323,7 @@
             <button type="button" class="pill active" data-filter="all">Todos</button>
             <button type="button" class="pill" data-filter="Seco">📦 Seco</button>
             <button type="button" class="pill" data-filter="Hortifrúti">🥬 Hortifrúti</button>
+            <button type="button" class="pill" data-filter="Descartáveis">🥤 Descartáveis</button>
             <button type="button" class="pill" data-filter="divergent">Divergentes</button>
             <button type="button" class="pill" data-filter="missing">Faltando</button>
             <button type="button" class="pill" data-filter="excess">Sobrando</button>
@@ -257,10 +333,29 @@
         <div id="audit-list" class="item-list">
           <div class="empty-state">Sem itens para exibir.</div>
         </div>
+
+        <div class="card mt-sm">
+          <div class="section-header" style="margin-bottom:8px;">
+            <h2>📑 Romaneios de Separação</h2>
+            <button type="button" id="btn-mob-refresh-romaneios" class="btn btn-secondary btn-sm">🔄 Atualizar</button>
+          </div>
+          <div id="mob-romaneios-list" class="item-list">
+            <div class="empty-state">Toque em Atualizar para ver os romaneios do Desktop.</div>
+          </div>
+        </div>
       </section>
 
       <!-- ABA 3: CARGA -->
       <section id="tab-catalog" class="tab-panel">
+        <div class="card">
+          <h2>🧪 Modo Teste Completo</h2>
+          <p class="help-text">Simule produtos, bipagens (Seco + Hortifrúti) e auditoria no app para testar tudo.</p>
+          <div class="btn-grid">
+            <button type="button" id="btn-mobile-test-sim" class="btn btn-accent">🚀 Simular Tudo</button>
+            <button type="button" id="btn-mobile-test-clear" class="btn btn-secondary">🧹 Limpar Teste</button>
+          </div>
+        </div>
+
         <div class="card">
           <h2>Importar Base de Estoque</h2>
           <p class="help-text">
@@ -397,6 +492,15 @@
           <div id="sync-log" class="sync-log hidden"></div>
         </div>
 
+        <div class="card" style="border-color: rgba(245, 158, 11, 0.45);">
+          <h2>🧪 Modo Teste do App (Dev)</h2>
+          <p class="help-text">Disponível após colocar a senha Dev. Simule bipagens de Secos, Hortifrúti e Descartáveis no coletor.</p>
+          <div class="btn-grid mt-sm">
+            <button type="button" id="btn-mob-test-all" class="btn btn-accent">🚀 Simular Bipagens</button>
+            <button type="button" id="btn-mob-test-clear" class="btn btn-danger">🧹 Limpar Teste</button>
+          </div>
+        </div>
+
         <div class="card">
           <h2>Operador do Coletor</h2>
           <p class="help-text" id="operator-status-text">Nenhum operador selecionado.</p>
@@ -450,6 +554,10 @@
       <button type="button" class="nav-btn" data-tab="tab-hortifruti">
         <span class="nav-icon">🥬</span>
         <span>Hortifrúti</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-descartaveis">
+        <span class="nav-icon">🥤</span>
+        <span>Descartáveis</span>
       </button>
       <button type="button" class="nav-btn" data-tab="tab-audit">
         <span class="nav-icon">📋</span>

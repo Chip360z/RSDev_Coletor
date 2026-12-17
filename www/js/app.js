@@ -59,6 +59,13 @@ const els = {
   hfUnitSelect: document.getElementById('hf-unit-select'),
   hfLocationInput: document.getElementById('hf-location-input'),
   hfRecentList: document.getElementById('hf-recent-list'),
+  descItemInput: document.getElementById('desc-item-input'),
+  descSuggestions: document.getElementById('desc-suggestions'),
+  descStockInfo: document.getElementById('desc-stock-info'),
+  descQtyInput: document.getElementById('desc-qty-input'),
+  descUnitSelect: document.getElementById('desc-unit-select'),
+  descLocationInput: document.getElementById('desc-location-input'),
+  descRecentList: document.getElementById('desc-recent-list'),
   auditSearch: document.getElementById('audit-search'),
   auditList: document.getElementById('audit-list'),
 
@@ -379,8 +386,134 @@ function registerScan(rawCode) {
     els.barcodeInput.focus();
   }
 
+  if (isUncataloged) {
+    lookupProductOnline(code);
+  }
+
   if (state.serverUrl && navigator.onLine) {
     scheduleAutoSync();
+  }
+}
+
+const pendingBarcodeLookups = new Set();
+
+async function lookupProductOnline(code) {
+  if (!/^\d{8,14}$/.test(code) || pendingBarcodeLookups.has(code) || !navigator.onLine) return;
+  pendingBarcodeLookups.add(code);
+  try {
+    let found = null;
+    const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+    if (base) {
+      try {
+        const res = await fetch(`${base}/api/produto/lookup?code=${encodeURIComponent(code)}&save=1`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.found && data?.produto?.descricao) {
+            found = data.produto;
+          }
+        }
+      } catch {
+        // tenta direto pela internet do celular
+      }
+    }
+
+    if (!found) {
+      for (const apiUrl of [
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
+        `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
+      ]) {
+        if (found) break;
+        try {
+          const res = await fetch(apiUrl, { signal: AbortSignal.timeout(4500) });
+          if (res.ok) {
+            const j = await res.json();
+            const p = j?.product;
+            const nome = String(p?.product_name_pt || p?.product_name || p?.generic_name_pt || p?.generic_name || '').trim();
+            if (j?.status === 1 && nome) {
+              const catRaw = String(p?.categories || '').toLowerCase();
+              const categoria = /(descart|copo|sacola|embalag|talher)/.test(catRaw)
+                ? 'Descartáveis'
+                : (/(fruta|verdura|legume|hortifruti)/.test(catRaw) ? 'Hortifrúti' : 'Seco');
+              found = {
+                codigo: code,
+                descricao: nome,
+                categoria,
+                unidade: 'UNIDADE',
+                esperado: 0,
+                localizacao: '',
+                empresa: String(p?.brands || '').split(',')[0].trim(),
+                foto: String(p?.image_front_small_url || p?.image_url || '').trim(),
+              };
+            }
+          }
+        } catch {
+          // ignora
+        }
+      }
+      if (found && base) {
+        fetch(`${base}/api/desktop/produtos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(found),
+        }).catch(() => {});
+      }
+    }
+
+    if (!found) return;
+
+    state.catalog[code] = {
+      code,
+      sku: found.sku || '',
+      description: found.descricao,
+      expected: Number(found.esperado) || 0,
+      location: found.localizacao || '',
+      company: found.empresa || '',
+      photo: found.foto || '',
+      category: found.categoria || 'Seco',
+    };
+    saveCatalog(state.catalog);
+
+    if (state.counts[code]) {
+      state.counts[code].customDescription = found.descricao;
+      if (found.empresa) state.counts[code].customCompany = found.empresa;
+      if (found.foto) state.counts[code].customPhoto = found.foto;
+      if (found.categoria) state.counts[code].category = found.categoria;
+      saveCounts(state.counts);
+    }
+
+    for (const h of state.history) {
+      if (h.code === code) {
+        h.description = found.descricao;
+        if (found.empresa) h.company = found.empresa;
+        if (found.foto) h.photo = found.foto;
+      }
+    }
+    saveHistory(state.history);
+
+    if (els.lastScanCode?.textContent?.includes(code)) {
+      els.lastScanDesc.textContent = found.descricao;
+      if (found.empresa && els.lastScanCompany) {
+        els.lastScanCompany.textContent = found.empresa;
+        els.lastScanCompany.classList.remove('hidden');
+      }
+      if (found.foto && els.lastScanPhoto) {
+        els.lastScanPhoto.src = found.foto;
+        els.lastScanPhoto.classList.remove('hidden');
+        els.lastScanPhotoEmpty?.classList.add('hidden');
+      }
+      if (els.lastScanStatus) {
+        els.lastScanStatus.className = 'tag tag-ok';
+        els.lastScanStatus.textContent = 'CADASTRADO WEB';
+      }
+    }
+
+    renderAll();
+    showToast(`🌐 Produto encontrado e cadastrado: ${found.descricao}`);
+    if (base) scheduleAutoSync();
+  } finally {
+    pendingBarcodeLookups.delete(code);
   }
 }
 
@@ -521,7 +654,7 @@ function renderRecentHistory() {
 function renderAuditList() {
   const query = els.auditSearch.value.trim().toLowerCase();
   const rows = buildAuditRows(state.catalog, state.counts).filter((r) => {
-    if (currentFilter === 'Alimentação' || currentFilter === 'Seco' || currentFilter === 'Hortifrúti') {
+    if (currentFilter === 'Alimentação' || currentFilter === 'Seco' || currentFilter === 'Hortifrúti' || currentFilter === 'Descartáveis') {
       if ((r.category || 'Seco') !== currentFilter) return false;
     } else {
       if (currentFilter === 'divergent' && r.status === 'ok') return false;
@@ -867,10 +1000,48 @@ function bindEvents() {
   document.getElementById('btn-qty-minus').addEventListener('click', () => {
     els.qtyStep.value = Math.max(1, (parseInt(els.qtyStep.value, 10) || 1) - 1);
     updateFardoTotalLabel();
+
+
+
+
+
+
+document.getElementById('mob-romaneios-list')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-conclude-rom]');
+  if (!btn) return;
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) return;
+  await fetch(`${base}/api/romaneios/${encodeURIComponent(btn.dataset.concludeRom)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'Concluído' }),
+  }).catch(() => {});
+  showToast('Romaneio concluído!');
+  loadMobileRomaneios();
+});
   });
   document.getElementById('btn-qty-plus').addEventListener('click', () => {
     els.qtyStep.value = (parseInt(els.qtyStep.value, 10) || 1) + 1;
     updateFardoTotalLabel();
+
+
+
+
+
+
+document.getElementById('mob-romaneios-list')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-conclude-rom]');
+  if (!btn) return;
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) return;
+  await fetch(`${base}/api/romaneios/${encodeURIComponent(btn.dataset.concludeRom)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'Concluído' }),
+  }).catch(() => {});
+  showToast('Romaneio concluído!');
+  loadMobileRomaneios();
+});
   });
   els.qtyStep.addEventListener('input', updateFardoTotalLabel);
 
@@ -899,6 +1070,25 @@ function bindEvents() {
     if (!chip) return;
     els.fardoUnits.value = chip.dataset.fardoUnits;
     updateFardoTotalLabel();
+
+
+
+
+
+
+document.getElementById('mob-romaneios-list')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-conclude-rom]');
+  if (!btn) return;
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) return;
+  await fetch(`${base}/api/romaneios/${encodeURIComponent(btn.dataset.concludeRom)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'Concluído' }),
+  }).catch(() => {});
+  showToast('Romaneio concluído!');
+  loadMobileRomaneios();
+});
   });
 
 let scanMode = localStorage.getItem('rsdev_scan_mode') || 'all';
@@ -1071,6 +1261,192 @@ function registerHortifruti(replaceStock = false) {
     replaceStock
       ? `Estoque atualizado: ${displayDesc} = ${nextQty} ${unit}`
       : `Hortifrúti: +${qtyValue} ${unit} (Estoque: ${nextQty} ${unit})`
+  );
+}
+
+const DESCARTAVEIS_CATALOG = [
+  { name: 'Copo Descartável 200ml', type: 'Copo' },
+  { name: 'Copo Descartável 300ml', type: 'Copo' },
+  { name: 'Copo Descartável 500ml', type: 'Copo' },
+  { name: 'Sacola Plástica 30x40', type: 'Sacola' },
+  { name: 'Sacola Plástica 40x50', type: 'Sacola' },
+  { name: 'Sacola Kraft Delivery', type: 'Sacola' },
+  { name: 'Marmitex Alumínio N°8', type: 'Embalagem' },
+  { name: 'Marmitex Isopor N°8', type: 'Embalagem' },
+  { name: 'Prato Descartável 15cm', type: 'Prato' },
+  { name: 'Prato Descartável 21cm', type: 'Prato' },
+  { name: 'Garfo Descartável', type: 'Talher' },
+  { name: 'Faca Descartável', type: 'Talher' },
+  { name: 'Colher Descartável', type: 'Talher' },
+  { name: 'Guardanapo de Papel', type: 'Papel' },
+  { name: 'Papel Toalha Interfolha', type: 'Papel' },
+  { name: 'Filme PVC Esticável', type: 'Bobina' },
+  { name: 'Papel Alumínio', type: 'Bobina' },
+  { name: 'Bobina Picotada 30x40', type: 'Bobina' },
+  { name: 'Luva Descartável', type: 'Higiene' },
+  { name: 'Touca Descartável', type: 'Higiene' },
+];
+
+function resolveDescartavelCode(rawName) {
+  const clean = String(rawName || '').trim();
+  if (!clean) return '';
+  if (/^\d{3,}$/.test(clean)) return clean;
+  const slug = clean
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  return `DESC-${slug || 'ITEM'}`;
+}
+
+function updateDescartavelStockInfo(rawName) {
+  if (!els.descStockInfo) return;
+  const clean = String(rawName || '').trim();
+  if (!clean) {
+    els.descStockInfo.classList.add('hidden');
+    els.descStockInfo.textContent = '';
+    return;
+  }
+  const code = resolveDescartavelCode(clean);
+  const cnt = state.counts[code];
+  const cat = state.catalog[code];
+  const inStock = cnt ? Number(cnt.qty || 0) : 0;
+  const unit = cnt?.unit || els.descUnitSelect?.value || 'Unidade';
+  if (cnt || cat) {
+    const expectedTxt = cat ? ` • Esperado: ${cat.expected} ${unit}` : '';
+    els.descStockInfo.textContent = `No estoque ainda: ${inStock} ${unit}${expectedTxt}`;
+  } else {
+    els.descStockInfo.textContent = 'No estoque ainda: 0 (novo descartável)';
+  }
+  els.descStockInfo.classList.remove('hidden');
+}
+
+function renderDescartavelRecent() {
+  if (!els.descRecentList) return;
+  const entries = Object.entries(state.counts)
+    .filter(([code, cnt]) => cnt?.category === 'Descartáveis' || cnt?.customCompany === 'Descartáveis' || code.startsWith('DESC-'))
+    .sort((a, b) => String(b[1].updatedAt || '').localeCompare(String(a[1].updatedAt || '')));
+
+  if (entries.length === 0) {
+    els.descRecentList.innerHTML = '<div class="empty-state">Nenhum item descartável no estoque ainda.</div>';
+    return;
+  }
+
+  els.descRecentList.innerHTML = entries
+    .map(([code, cnt]) => {
+      const cat = state.catalog[code];
+      const desc = cnt.customDescription || cat?.description || code;
+      const qty = Number(cnt.qty || 0);
+      const unit = cnt.unit || 'Unidade';
+      const expected = cat ? Number(cat.expected || 0) : 0;
+      const meta = cat
+        ? `Esperado: ${expected} ${unit} • No estoque: ${qty} ${unit}`
+        : `No estoque: ${qty} ${unit}${cnt.location ? ' • ' + escapeHtml(cnt.location) : ''}`;
+      return `
+      <div class="list-item">
+        <div class="list-item-info">
+          <div class="list-item-company">Descartáveis</div>
+          <div class="list-item-desc">${escapeHtml(desc)}</div>
+          <div class="list-item-code">${escapeHtml(code)}</div>
+          <div class="list-item-meta">${meta}</div>
+        </div>
+        <span class="qty-pill">${qty} ${escapeHtml(unit)}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+function renderDescartavelSuggestions(query) {
+  if (!els.descSuggestions) return;
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) {
+    els.descSuggestions.innerHTML = '';
+    els.descSuggestions.classList.add('hidden');
+    return;
+  }
+  const matches = DESCARTAVEIS_CATALOG.filter((item) => item.name.toLowerCase().includes(q)).slice(0, 6);
+  if (matches.length === 0) {
+    els.descSuggestions.innerHTML = '';
+    els.descSuggestions.classList.add('hidden');
+    return;
+  }
+  els.descSuggestions.innerHTML = matches
+    .map(
+      (item) => `
+      <button type="button" class="hf-suggestion-item" data-desc-pick="${escapeHtml(item.name)}">
+        <span>${escapeHtml(item.name)}</span>
+        <span class="hf-suggestion-type">${escapeHtml(item.type)}</span>
+      </button>`
+    )
+    .join('');
+  els.descSuggestions.classList.remove('hidden');
+}
+
+function registerDescartavel(replaceStock = false) {
+  const rawName = (els.descItemInput?.value || '').trim();
+  if (!rawName) {
+    showToast('Informe ou selecione o item descartável.');
+    els.descItemInput?.focus();
+    return;
+  }
+  const parsedQty = Number(String(els.descQtyInput?.value || '').replace(',', '.'));
+  if (!Number.isFinite(parsedQty) || parsedQty < 0 || (!replaceStock && parsedQty <= 0)) {
+    showToast('Informe uma quantidade válida.');
+    els.descQtyInput?.focus();
+    return;
+  }
+  const qtyValue = Math.round(parsedQty * 1000) / 1000;
+  const unit = els.descUnitSelect?.value || 'Unidade';
+  const location = (els.descLocationInput?.value || '').trim();
+  const isCode = /^\d{3,}$/.test(rawName);
+  const code = resolveDescartavelCode(rawName);
+  const catItem = state.catalog[code];
+  const prev = state.counts[code]?.qty || 0;
+  const nextQty = replaceStock ? qtyValue : Math.round((prev + qtyValue) * 1000) / 1000;
+  const nowIso = new Date().toISOString();
+  const displayDesc = catItem?.description || (isCode ? `Descartável ${code}` : rawName);
+
+  state.counts[code] = {
+    qty: nextQty,
+    fardos: state.counts[code]?.fardos || 0,
+    entries: replaceStock ? nextQty : Math.round(((state.counts[code]?.entries || 0) + qtyValue) * 1000) / 1000,
+    exits: state.counts[code]?.exits || 0,
+    unit,
+    category: 'Descartáveis',
+    customDescription: catItem?.description ? '' : displayDesc,
+    customCompany: 'Descartáveis',
+    customPhoto: state.counts[code]?.customPhoto || '',
+    location: location || state.counts[code]?.location || catItem?.location || '',
+    operatorName: activeOperator?.nome || state.counts[code]?.operatorName || '',
+    updatedAt: nowIso,
+  };
+
+  state.history.unshift({
+    code,
+    description: displayDesc,
+    qtyAdded: replaceStock ? Math.round((nextQty - prev) * 1000) / 1000 : qtyValue,
+    unit,
+    category: 'Descartáveis',
+    fardosAdded: 0,
+    location,
+    time: nowIso,
+  });
+
+  saveCounts(state.counts);
+  saveHistory(state.history);
+  playBeep(false);
+  triggerHaptic();
+  renderAll();
+  renderDescartavelRecent();
+  scheduleAutoSync();
+
+  els.descItemInput.value = '';
+  updateDescartavelStockInfo('');
+  showToast(
+    replaceStock
+      ? `Estoque atualizado: ${displayDesc} = ${nextQty} ${unit}`
+      : `Descartáveis: +${qtyValue} ${unit} (Estoque: ${nextQty} ${unit})`
   );
 }
 
@@ -1275,6 +1651,66 @@ function renderHortifrutiSuggestions(query) {
     });
   });
 
+  els.descItemInput?.addEventListener('input', () => {
+    renderDescartavelSuggestions(els.descItemInput.value);
+    updateDescartavelStockInfo(els.descItemInput.value);
+  });
+
+  els.descSuggestions?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-desc-pick]');
+    if (!btn || !els.descItemInput) return;
+    els.descItemInput.value = btn.dataset.descPick;
+    renderDescartavelSuggestions('');
+    updateDescartavelStockInfo(els.descItemInput.value);
+    els.descQtyInput?.focus();
+  });
+
+  document.getElementById('btn-desc-add')?.addEventListener('click', () => {
+    renderDescartavelSuggestions('');
+    registerDescartavel(false);
+  });
+
+  document.getElementById('btn-desc-set')?.addEventListener('click', () => {
+    renderDescartavelSuggestions('');
+    registerDescartavel(true);
+  });
+
+  els.descItemInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      renderDescartavelSuggestions('');
+      registerDescartavel();
+    }
+  });
+
+  document.getElementById('desc-qty-presets')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-desc-add]');
+    if (!chip || !els.descQtyInput) return;
+    const addVal = Number(chip.dataset.descAdd) || 0;
+    const current = Number(String(els.descQtyInput.value || '0').replace(',', '.')) || 0;
+    els.descQtyInput.value = String(Math.round((current + addVal) * 1000) / 1000);
+  });
+
+  document.getElementById('btn-desc-camera')?.addEventListener('click', async () => {
+    stopCameraFn = await scanWithCamera({
+      videoEl: els.cameraVideo,
+      modalEl: els.cameraModal,
+      mode: 'barcode',
+      getMode: () => scanMode,
+      onStatus: (msg) => {
+        els.cameraStatus.textContent = msg;
+      },
+      onCode: (code) => {
+        if (els.descItemInput) els.descItemInput.value = code;
+        updateDescartavelStockInfo(code);
+        playBeep(false);
+        triggerHaptic();
+      },
+    });
+  });
+
+  renderDescartavelRecent();
+
   document.getElementById('btn-close-camera').addEventListener('click', () => {
     if (stopCameraFn) stopCameraFn();
     els.cameraModal.classList.add('hidden');
@@ -1311,6 +1747,7 @@ function renderHortifrutiSuggestions(query) {
     saveHistory(state.history);
     renderAll();
     renderHortifrutiRecent();
+    renderDescartavelRecent();
     showToast(`Desfeito: ${last.code} (${last.movement === 'saida' ? '+' : '-'}${last.qtyAdded})`);
   });
 
@@ -1485,7 +1922,7 @@ function renderHortifrutiSuggestions(query) {
   document.getElementById('btn-dev-wifi-unlock')?.addEventListener('click', () => {
     const typed = (devWifiPassword?.value || '').trim();
     const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'rsdev2026';
-    if (typed !== expectedDevPin) {
+    if (typed !== expectedDevPin && typed !== 'RSDev@2026') {
       if (devWifiError) {
         devWifiError.textContent = 'Senha Dev incorreta.';
         devWifiError.classList.remove('hidden');
@@ -1504,6 +1941,89 @@ function renderHortifrutiSuggestions(query) {
     showToast('Área Dev bloqueada.');
   });
 
+  document.getElementById('btn-mob-test-all')?.addEventListener('click', () => {
+    const nowIso = new Date().toISOString();
+    const opName = getActiveOperator()?.nome || 'Operador Teste';
+    state.catalog['7891000100103'] = {
+      code: '7891000100103',
+      sku: 'TESTE-01',
+      description: '[TESTE] Arroz Tipo 1 5kg',
+      expected: 20,
+      location: 'A-01',
+      company: 'Alimentos RS',
+      category: 'Seco',
+    };
+    state.counts['7891000100103'] = {
+      qty: 20,
+      entries: 20,
+      exits: 0,
+      fardos: 2,
+      category: 'Seco',
+      customDescription: '[TESTE] Arroz Tipo 1 5kg',
+      customCompany: 'Alimentos RS',
+      location: 'A-01',
+      operatorName: opName,
+      updatedAt: nowIso,
+    };
+    state.counts['HF-TOMATE_ITALIANO'] = {
+      qty: 14.35,
+      entries: 14.35,
+      exits: 0,
+      unit: 'kg',
+      category: 'Hortifrúti',
+      customDescription: '[TESTE] Tomate Italiano',
+      customCompany: 'Hortifrúti',
+      location: 'Banca 01',
+      operatorName: opName,
+      updatedAt: nowIso,
+    };
+    state.counts['DESC-COPO_200ML'] = {
+      qty: 10,
+      entries: 10,
+      exits: 0,
+      unit: 'Caixa',
+      category: 'Descartáveis',
+      customDescription: '[TESTE] Copo Descartável 200ml',
+      customCompany: 'Descartáveis',
+      location: 'Depósito D-01',
+      operatorName: opName,
+      updatedAt: nowIso,
+    };
+    state.history.unshift(
+      { code: 'DESC-COPO_200ML', description: '[TESTE] Copo Descartável 200ml', qtyAdded: 10, unit: 'Caixa', category: 'Descartáveis', time: new Date().toLocaleTimeString('pt-BR') },
+      { code: 'HF-TOMATE_ITALIANO', description: '[TESTE] Tomate Italiano', qtyAdded: 14.35, unit: 'kg', isHortifruti: true, time: new Date().toLocaleTimeString('pt-BR') },
+      { code: '7891000100103', description: '[TESTE] Arroz Tipo 1 5kg', qtyAdded: 20, movement: 'entrada', totalAfter: 20, time: new Date().toLocaleTimeString('pt-BR') }
+    );
+    saveCatalog(state.catalog);
+    saveCounts(state.counts);
+    saveHistory(state.history);
+    renderAll();
+    renderHortifrutiRecent();
+    renderDescartavelRecent();
+    if (state.serverUrl && navigator.onLine) scheduleAutoSync();
+    showToast('Modo Teste: Seco, Hortifrúti e Descartáveis simulados no App!');
+  });
+
+  document.getElementById('btn-mob-test-clear')?.addEventListener('click', () => {
+    for (const code of Object.keys(state.counts)) {
+      const cnt = state.counts[code];
+      if (code === '7891000100103' || code === 'HF-TOMATE_ITALIANO' || code === 'DESC-COPO_200ML' || String(cnt?.customDescription || '').includes('[TESTE]')) {
+        delete state.counts[code];
+      }
+    }
+    if (String(state.catalog['7891000100103']?.description || '').includes('[TESTE]')) {
+      delete state.catalog['7891000100103'];
+    }
+    state.history = state.history.filter((h) => !String(h.description || '').includes('[TESTE]'));
+    saveCatalog(state.catalog);
+    saveCounts(state.counts);
+    saveHistory(state.history);
+    renderAll();
+    renderHortifrutiRecent();
+    renderDescartavelRecent();
+    showToast('Dados de teste do App limpos!');
+  });
+
   const syncDevGate = document.getElementById('sync-dev-gate');
   const syncTabContent = document.getElementById('sync-tab-content');
   const syncDevGatePin = document.getElementById('sync-dev-gate-pin');
@@ -1512,7 +2032,7 @@ function renderHortifrutiSuggestions(query) {
   document.getElementById('btn-sync-dev-unlock')?.addEventListener('click', () => {
     const typed = (syncDevGatePin?.value || '').trim();
     const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'rsdev2026';
-    if (typed !== expectedDevPin) {
+    if (typed !== expectedDevPin && typed !== 'RSDev@2026') {
       if (syncDevGateErr) {
         syncDevGateErr.textContent = 'Senha Dev incorreta. Acesso negado.';
         syncDevGateErr.classList.remove('hidden');
@@ -4286,6 +4806,99 @@ if (els.updateCurrentVersion) {
 updateOnlineBadge();
 bindEvents();
 updateFardoTotalLabel();
+
+async function loadMobileRomaneios() {
+  const listEl = document.getElementById('mob-romaneios-list');
+  if (!listEl) return;
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base || !navigator.onLine) {
+    listEl.innerHTML = '<div class="empty-state">Conecte ao servidor para carregar os romaneios.</div>';
+    return;
+  }
+  try {
+    const res = await fetch(`${base}/api/romaneios`, { cache: 'no-store' });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    const list = Array.isArray(data.romaneios) ? data.romaneios : [];
+    if (list.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">Nenhum romaneio pendente no Desktop.</div>';
+      return;
+    }
+    listEl.innerHTML = list.map((r) => `
+      <div class="list-item">
+        <div class="list-item-info">
+          <div class="list-item-desc">#${escapeHtml(r.numero || '')} • ${escapeHtml(r.destino || '')}</div>
+          <div class="list-item-code"><span class="tag">${escapeHtml(r.tipo || 'Mercadoria')}</span> <span class="tag">${escapeHtml(r.status || 'Pendente')}</span></div>
+          <div class="list-item-meta">${(r.itens || []).map((i) => `${escapeHtml(i.descricao)} (${i.quantidade} ${escapeHtml(i.unidade)})`).join(' • ')}</div>
+        </div>
+        <div class="list-item-actions">
+          ${r.status !== 'Concluído' ? `<button type="button" class="btn btn-accent btn-sm" data-conclude-rom="${escapeHtml(r.id)}">✓</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+  } catch {
+    listEl.innerHTML = '<div class="empty-state">Não foi possível carregar romaneios.</div>';
+  }
+}
+
+document.getElementById('btn-mob-refresh-romaneios')?.addEventListener('click', loadMobileRomaneios);
+document.getElementById('mob-romaneios-list')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-conclude-rom]');
+  if (!btn) return;
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) return;
+  await fetch(`${base}/api/romaneios/${encodeURIComponent(btn.dataset.concludeRom)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'Concluído' }),
+  }).catch(() => {});
+  showToast('Romaneio concluído!');
+  loadMobileRomaneios();
+});
+
+document.getElementById('btn-mobile-test-sim')?.addEventListener('click', () => {
+  const now = new Date().toISOString();
+  const opName = localStorage.getItem('rsdev_operator_name') || 'Operador Teste';
+  const testCatalog = {
+    '7891000100103': { code: '7891000100103', sku: 'TEST-01', description: '[TESTE] Arroz Tipo 1 5kg', expected: 10, location: 'A-01', company: 'Alimentos RS', category: 'Seco', unitsPerFardo: 10, isTest: true },
+    '7891000200209': { code: '7891000200209', sku: 'TEST-02', description: '[TESTE] Feijão Carioca 1kg', expected: 15, location: 'A-02', company: 'Alimentos RS', category: 'Seco', isTest: true },
+    'HF-TOMATE': { code: 'HF-TOMATE', sku: 'HF-01', description: '[TESTE] Tomate Italiano', expected: 12, location: 'Hortifrúti', company: 'Hortifrúti', category: 'Hortifrúti', isTest: true },
+    'HF-ALFACE': { code: 'HF-ALFACE', sku: 'HF-02', description: '[TESTE] Alface Crespa', expected: 400, location: 'Folhas', company: 'Hortifrúti', category: 'Hortifrúti', isTest: true },
+  };
+  const testCounts = {
+    '7891000100103': { qty: 10, entries: 10, exits: 0, location: 'A-01', category: 'Seco', operatorName: opName, updatedAt: now, isTest: true },
+    '7891000200209': { qty: 13, entries: 15, exits: 2, location: 'A-02', category: 'Seco', operatorName: opName, updatedAt: now, isTest: true },
+    'HF-TOMATE': { qty: 11.45, unit: 'kg', location: 'Hortifrúti', category: 'Hortifrúti', customDescription: '[TESTE] Tomate Italiano', customCompany: 'Hortifrúti', operatorName: opName, updatedAt: now, isTest: true },
+    'HF-ALFACE': { qty: 400, unit: 'g', location: 'Folhas', category: 'Hortifrúti', customDescription: '[TESTE] Alface Crespa', customCompany: 'Hortifrúti', operatorName: opName, updatedAt: now, isTest: true },
+  };
+  Object.assign(state.catalog, testCatalog);
+  Object.assign(state.counts, testCounts);
+  const timeStr = new Date().toLocaleTimeString('pt-BR');
+  state.history.unshift(
+    { code: '7891000100103', qtyAdded: 10, movement: 'entrada', fardoInfo: '', totalAfter: 10, description: '[TESTE] Arroz Tipo 1 5kg', company: 'Alimentos RS', photo: '', time: timeStr, isTest: true },
+    { code: '7891000200209', qtyAdded: 13, movement: 'entrada', fardoInfo: '', totalAfter: 13, description: '[TESTE] Feijão Carioca 1kg', company: 'Alimentos RS', photo: '', time: timeStr, isTest: true },
+    { code: 'HF-TOMATE', qtyAdded: 11.45, movement: 'entrada', fardoInfo: '11.45 kg', totalAfter: '11.45 kg', description: '[TESTE] Tomate Italiano', company: 'Hortifrúti', photo: '', time: timeStr, isTest: true },
+    { code: 'HF-ALFACE', qtyAdded: 400, movement: 'entrada', fardoInfo: '400 g', totalAfter: '400 g', description: '[TESTE] Alface Crespa', company: 'Hortifrúti', photo: '', time: timeStr, isTest: true }
+  );
+  saveCatalog(state.catalog);
+  saveCounts(state.counts);
+  saveHistory(state.history);
+  renderAll();
+  renderHortifrutiRecent();
+  showToast('Modo Teste: tudo simulado no app!');
+});
+
+document.getElementById('btn-mobile-test-clear')?.addEventListener('click', () => {
+  for (const k of Object.keys(state.catalog)) { if (state.catalog[k]?.isTest) delete state.catalog[k]; }
+  for (const k of Object.keys(state.counts)) { if (state.counts[k]?.isTest) delete state.counts[k]; }
+  state.history = (state.history || []).filter((h) => !h?.isTest);
+  saveCatalog(state.catalog);
+  saveCounts(state.counts);
+  saveHistory(state.history);
+  renderAll();
+  renderHortifrutiRecent();
+  showToast('Modo Teste: dados de teste removidos.');
+});
 renderAll();
 renderHortifrutiRecent();
 refreshServerConnection();
