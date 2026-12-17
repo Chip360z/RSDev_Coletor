@@ -61,8 +61,52 @@ function updateProjectVersion(bumpType, customMsg = '') {
   }
   fs.writeFileSync(versionJsonPath, JSON.stringify(versionMeta, null, 2) + '\n', 'utf8');
 
+  updateReadme(newVersion, versionMeta.notes, versionMeta.apkUrl);
+
   console.log(`Versão atualizada: v${oldVersion} -> v${newVersion}`);
   return newVersion;
+}
+
+function updateReadme(newVersion, notes, apkUrl) {
+  const readmePath = path.resolve('README.md');
+  if (!fs.existsSync(readmePath)) return;
+
+  let content = fs.readFileSync(readmePath, 'utf8');
+  const nowBr = new Date().toLocaleDateString('pt-BR');
+  const cleanNotes = String(notes || 'Atualização do sistema').trim();
+  const downloadUrl = apkUrl || 'https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk';
+
+  const versionBlock = [
+    '<!-- VERSION_INFO_START -->',
+    `> **Versão atual:** \`v${newVersion}\` • **Atualizado em:** \`${nowBr}\` • [Baixar APK mais recente](${downloadUrl})`,
+    '<!-- VERSION_INFO_END -->',
+  ].join('\n');
+
+  content = content.replace(
+    /<!-- VERSION_INFO_START -->[\s\S]*?<!-- VERSION_INFO_END -->/,
+    versionBlock
+  );
+
+  const changelogMatch = content.match(/<!-- CHANGELOG_START -->([\s\S]*?)<!-- CHANGELOG_END -->/);
+  if (changelogMatch) {
+    const existingLines = changelogMatch[1]
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith('- '));
+    const newEntry = `- **v${newVersion}** (${nowBr}): ${cleanNotes}`;
+    const updatedLines = [newEntry, ...existingLines.filter((l) => !l.startsWith(`- **v${newVersion}**`))].slice(0, 15);
+    const changelogBlock = [
+      '<!-- CHANGELOG_START -->',
+      ...updatedLines,
+      '<!-- CHANGELOG_END -->',
+    ].join('\n');
+    content = content.replace(
+      /<!-- CHANGELOG_START -->[\s\S]*?<!-- CHANGELOG_END -->/,
+      changelogBlock
+    );
+  }
+
+  fs.writeFileSync(readmePath, content, 'utf8');
 }
 
 async function main() {

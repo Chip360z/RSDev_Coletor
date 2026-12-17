@@ -1,12 +1,28 @@
-# ColetorPro Mobile (APK de Bipagem para Auditoria)
+# ColetorPro Mobile (RSDev • Auditoria de Estoque)
 
-Aplicativo Android (HTML/JS + Capacitor) para **bipagem e auditoria de estoque**, com suporte a:
+<!-- VERSION_INFO_START -->
+> **Versão atual:** `v1.0.20` • **Atualizado em:** `16/12/2026` • [Baixar APK mais recente](https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk)
+<!-- VERSION_INFO_END -->
 
-- **Câmera do celular** (via `@capacitor-mlkit/barcode-scanning` no APK ou `BarcodeDetector`/entrada manual no navegador)
+Aplicativo Android (HTML/JS + Capacitor) para **bipagem, entrada/saída, hortifrúti e auditoria de estoque**, com suporte a:
+
+- **Câmera do celular** com leitor animado e seletor de modo (**Barras + QR**, **Código de Barras** ou **QR Code**)
+- **Coleta Normal, Qtd. Manual e Caixa / Fardo** (com detecção automática da quantidade da caixa e suporte a DUN-14)
+- **Controle de Entrada e Saída** de produtos gerais com exportação de `entradas` e `saidas`
+- **Aba dedicada de Hortifrúti** com autocomplete de frutas, legumes, verduras e **folhas** (`kg`, `g`, `cx`, `un`, `maço`), leitura de etiqueta de balança e atualização direta do peso em estoque
 - **Leitor externo Bluetooth/USB ou coletor de dados** (captura automática com foco contínuo + `Enter`)
+- **Atualização online automática** com barra de progresso e popup de novidades da **RSDev**
 - **Funcionamento 100% offline** com salvamento automático em `localStorage`
-- **Importação e exportação** em `CSV` / `TXT` / `JSON`
-- **Sincronização via rede local (Wi-Fi)** com o `ColetorPro_Desktop`
+- **Importação e exportação** em `CSV` / `TXT` / `JSON` e **sincronização Wi-Fi**
+
+---
+
+## Histórico de Atualizações
+
+<!-- CHANGELOG_START -->
+- **v1.0.20** (16/12/2026): Descrição do que foi atualizado
+- **v1.0.12** (16/12/2026): Seletor Barras/QR, Modo Caixa automático, Entrada/Saída, aba Hortifrúti com pesagem de folhas e atualização automática de README
+<!-- CHANGELOG_END -->
 
 ---
 
@@ -78,17 +94,19 @@ Na aba **Sincronizar**, informe o endereço do servidor local do desktop (ex.: `
 
 ## Enviar o projeto para o GitHub
 
-1. Crie um repositório vazio no GitHub (ex.: `ColetorPro_Mobile`).
-2. Dentro da pasta `ColetorPro_Mobile`, execute:
-   ```bash
-   npm run github:push
-   ```
-   Na primeira execução, se o `origin` ainda não estiver configurado, o script pedirá a URL do seu repositório (ex.: `https://github.com/seu-usuario/ColetorPro_Mobile.git`).
+Dentro da pasta `ColetorPro_Mobile`, execute:
+```bash
+npm run publish
+```
+*(Ou `npm run publish -- minor "Descrição da atualização"`.)*
 
-   Você também pode passar a URL, tipo de versão (`patch`, `minor`, `major`) e/ou mensagem de commit direto no comando:
-   ```bash
-   npm run github:push -- minor "Novo recurso de fardamento"
-   ```
+A cada execução de `npm run publish`:
+- A versão do app (`package.json`, `www/js/version.js` e `www/version.json`) é incrementada automaticamente;
+- O `README.md` é atualizado automaticamente com a nova versão, data e histórico de alterações;
+- O código e a tag (`vX.Y.Z`) são enviados ao GitHub, disparando o build automático do APK no GitHub Actions.
 
-   A cada execução de `npm run github:push`, a versão do app (`package.json` e `www/js/version.js`) é incrementada automaticamente (ex.: `1.0.0` → `1.0.1`), exibida no topo do app e enviada ao GitHub com uma tag (`v1.0.1`).
+Para testar localmente no navegador em modo desenvolvimento:
+```bash
+npm run dev
+```
 

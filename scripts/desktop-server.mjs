@@ -1,0 +1,247 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { exec } from 'node:child_process';
+
+const PORT = Number(process.env.PORT) || 3000;
+const DESKTOP_DIR = path.resolve('desktop');
+const DATA_DIR = path.join(DESKTOP_DIR, 'data');
+const DB_PATH = path.join(DATA_DIR, 'db.json');
+
+function ensureDb() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(DB_PATH)) {
+    const initial = {
+      employees: [],
+      catalog: [],
+      audits: [],
+    };
+    fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), 'utf8');
+  }
+}
+
+function readDb() {
+  ensureDb();
+  try {
+    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+  } catch {
+    return { employees: [], catalog: [], audits: [] };
+  }
+}
+
+function writeDb(db) {
+  ensureDb();
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), 'utf8');
+}
+
+function getLocalIps() {
+  const nets = os.networkInterfaces();
+  const ips = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        ips.push(net.address);
+      }
+    }
+  }
+  return ips;
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 10 * 1024 * 1024) {
+        reject(new Error('Payload muito grande'));
+      }
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('JSON inválido'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function openBrowser(url) {
+  if (process.platform === 'win32') {
+    exec(`start "" "${url}"`);
+  } else if (process.platform === 'darwin') {
+    exec(`open "${url}"`);
+  } else {
+    exec(`xdg-open "${url}"`);
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    res.end();
+    return;
+  }
+
+  const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
+  const pathname = reqUrl.pathname;
+
+  try {
+    // Endpoint usado pelo Coletor Mobile para baixar carga e detectar o servidor
+    if (req.method === 'GET' && pathname === '/api/auditoria/carga') {
+      const db = readDb();
+      sendJson(res, 200, { itens: db.catalog || [] });
+      return;
+    }
+
+    // Endpoint usado pelo Coletor Mobile para enviar auditoria / coletas
+    if (req.method === 'POST' && pathname === '/api/auditoria/enviar') {
+      const body = await readBody(req);
+      const db = readDb();
+      const entry = {
+        id: `AUD-${Date.now()}`,
+        sentAt: body.sentAt || new Date().toISOString(),
+        operador: body.operador || null,
+        totalItens: Number(body.totalItens || (body.itens || []).length || 0),
+        itens: Array.isArray(body.itens) ? body.itens : [],
+      };
+      db.audits = [entry, ...(db.audits || [])].slice(0, 50);
+      writeDb(db);
+      sendJson(res, 200, { ok: true, id: entry.id, received: entry.totalItens });
+      return;
+    }
+
+    // Lista funcionários ativos para o Coletor Mobile
+    if (req.method === 'GET' && pathname === '/api/funcionarios/ativos') {
+      const db = readDb();
+      const ativos = (db.employees || []).filter((e) => e.ativo !== false);
+      sendJson(res, 200, { funcionarios: ativos });
+      return;
+    }
+
+    // Dados completos do painel Desktop
+    if (req.method === 'GET' && pathname === '/api/desktop/dados') {
+      const db = readDb();
+      sendJson(res, 200, {
+        employees: db.employees || [],
+        catalog: db.catalog || [],
+        audits: db.audits || [],
+        serverIps: getLocalIps(),
+        port: PORT,
+      });
+      return;
+    }
+
+    // Cadastrar funcionário
+    if (req.method === 'POST' && pathname === '/api/funcionarios') {
+      const body = await readBody(req);
+      const nome = String(body.nome || '').trim();
+      const matricula = String(body.matricula || '').trim();
+      const cargo = String(body.cargo || 'Operador de Coletor').trim();
+      const pin = String(body.pin || '').trim();
+
+      if (!nome) {
+        sendJson(res, 400, { error: 'Informe o nome do funcionário.' });
+        return;
+      }
+
+      const db = readDb();
+      const emp = {
+        id: `EMP-${Date.now()}`,
+        nome,
+        matricula: matricula || String((db.employees || []).length + 1).padStart(3, '0'),
+        cargo,
+        pin,
+        ativo: true,
+        createdAt: new Date().toISOString(),
+      };
+      db.employees = [emp, ...(db.employees || [])];
+      writeDb(db);
+      sendJson(res, 201, { ok: true, employee: emp });
+      return;
+    }
+
+    // Ativar / desativar funcionário
+    if (req.method === 'PATCH' && pathname.startsWith('/api/funcionarios/')) {
+      const id = decodeURIComponent(pathname.replace('/api/funcionarios/', ''));
+      const body = await readBody(req);
+      const db = readDb();
+      const emp = (db.employees || []).find((e) => e.id === id);
+      if (!emp) {
+        sendJson(res, 404, { error: 'Funcionário não encontrado.' });
+        return;
+      }
+      if (typeof body.ativo === 'boolean') emp.ativo = body.ativo;
+      writeDb(db);
+      sendJson(res, 200, { ok: true, employee: emp });
+      return;
+    }
+
+    // Remover funcionário
+    if (req.method === 'DELETE' && pathname.startsWith('/api/funcionarios/')) {
+      const id = decodeURIComponent(pathname.replace('/api/funcionarios/', ''));
+      const db = readDb();
+      db.employees = (db.employees || []).filter((e) => e.id !== id);
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // Salvar carga enviada pelo Desktop
+    if (req.method === 'POST' && pathname === '/api/desktop/carga') {
+      const body = await readBody(req);
+      const itens = Array.isArray(body.itens) ? body.itens : [];
+      const db = readDb();
+      db.catalog = itens;
+      writeDb(db);
+      sendJson(res, 200, { ok: true, count: itens.length });
+      return;
+    }
+
+    // Servir interface Desktop
+    if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+      const htmlPath = path.join(DESKTOP_DIR, 'index.html');
+      if (!fs.existsSync(htmlPath)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('desktop/index.html não encontrado.');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      fs.createReadStream(htmlPath).pipe(res);
+      return;
+    }
+
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Rota não encontrada');
+  } catch (err) {
+    sendJson(res, 500, { error: err.message || 'Erro interno' });
+  }
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const ips = getLocalIps();
+  const localUrl = `http://127.0.0.1:${PORT}`;
+  console.log(`\nRSDev ColetorPro Desktop rodando em:\n  Local: ${localUrl}`);
+  ips.forEach((ip) => console.log(`  Wi-Fi: http://${ip}:${PORT}`));
+  console.log('\nPressione Ctrl+C para encerrar.\n');
+  openBrowser(localUrl);
+});
