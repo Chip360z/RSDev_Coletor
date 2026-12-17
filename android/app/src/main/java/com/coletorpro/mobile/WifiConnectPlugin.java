@@ -86,7 +86,7 @@ public class WifiConnectPlugin extends Plugin {
       }
 
       List<ScanResult> sorted = new ArrayList<>(bestBySsid.values());
-      Collections.sort(sorted, (a, b) => Integer.compare(b.level, a.level));
+      Collections.sort(sorted, (a, b) -> Integer.compare(b.level, a.level));
 
       JSArray arr = new JSArray();
       for (ScanResult r : sorted) {
