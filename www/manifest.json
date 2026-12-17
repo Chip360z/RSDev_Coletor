@@ -4,7 +4,7 @@
   "description": "Sistema de bipagem de estoque para auditoria (Código de Barras, QR Code e Fardos)",
   "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
