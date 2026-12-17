@@ -262,6 +262,27 @@ public class WifiConnectPlugin extends Plugin {
   }
 
   @PluginMethod
+  public void useMobileData(PluginCall call) {
+    try {
+      ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+      if (cm != null) {
+        if (activeCallback != null) {
+          try { cm.unregisterNetworkCallback(activeCallback); } catch (Exception ignored) {}
+          activeCallback = null;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+          cm.bindProcessToNetwork(null);
+        }
+      }
+      JSObject ret = new JSObject();
+      ret.put("ok", true);
+      call.resolve(ret);
+    } catch (Exception ex) {
+      call.reject("Erro ao alternar para dados moveis: " + ex.getMessage());
+    }
+  }
+
+  @PluginMethod
   public void openWifiSettings(PluginCall call) {
     Intent intent = new Intent(Settings.ACTION_WIFI_SETTINGS);
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

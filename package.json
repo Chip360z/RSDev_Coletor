@@ -1,6 +1,6 @@
 {
   "name": "coletorpro-mobile",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "description": "ColetorPro Mobile - Sistema de bipagem de estoque para auditoria (Capacitor APK)",
   "private": true,
   "scripts": {

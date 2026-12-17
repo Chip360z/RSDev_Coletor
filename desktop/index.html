@@ -308,26 +308,11 @@
         </div>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <button id="btn-desktop-test-mode" class="btn btn-secondary btn-sm" type="button">🧪 Modo Teste</button>
         <a href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;">📱 Abrir Coletor no PC</a>
         <div id="server-info" class="server-badge">Servidor Wi-Fi ativo</div>
         <button id="btn-desktop-logout" class="btn btn-secondary btn-sm">Sair</button>
       </div>
     </header>
-
-    <div id="desktop-test-banner" class="card hidden" style="border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); margin-bottom: 14px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div>
-          <strong style="color:#fbbf24;">🧪 MODO TESTE ATIVO</strong>
-          <p style="margin:2px 0 0; color:var(--muted); font-size:0.82rem;">Simule envios do coletor (Seco + Hortifrúti) ou teste a janela de atualização.</p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" id="btn-test-simulate-sync" class="btn btn-accent btn-sm">📦 Simular Coleta (Seco + Hortifrúti)</button>
-          <button type="button" id="btn-test-update-popup" class="btn btn-primary btn-sm">🔄 Testar Popup Atualização</button>
-          <button type="button" id="btn-test-close" class="btn btn-secondary btn-sm">Fechar</button>
-        </div>
-      </div>
-    </div>
 
     <section class="stats">
       <div class="stat-card" style="cursor:pointer;" onclick="selectCategoryFilter('all')"><span>Envios recebidos</span><strong id="st-audits">0</strong></div>
@@ -1199,102 +1184,6 @@
     }
 
     initDesktopLogin();
-
-    const testBanner = document.getElementById('desktop-test-banner');
-    document.getElementById('btn-desktop-test-mode')?.addEventListener('click', () => {
-      testBanner?.classList.toggle('hidden');
-    });
-    document.getElementById('btn-test-close')?.addEventListener('click', () => {
-      testBanner?.classList.add('hidden');
-    });
-    document.getElementById('btn-test-update-popup')?.addEventListener('click', async () => {
-      const ver = desktopData.appVersion || '1.0.23';
-      await runDesktopModalUpdateProgress(ver);
-      notifyDesktopSystem(
-        `RSDev • Teste v${ver}`,
-        'Simulação da janela de atualização concluída.',
-        `Simulação concluída para a versão <strong>v${ver}</strong>!<br><br><strong>Modo Teste:</strong> Barra de progresso e janela de confirmação funcionando normalmente.`,
-        ver
-      );
-    });
-    document.getElementById('btn-test-simulate-sync')?.addEventListener('click', async () => {
-      const now = new Date().toISOString();
-      const testPayload = {
-        device: 'ColetorPro Modo Teste',
-        sentAt: now,
-        operador: { nome: 'Operador Teste', matricula: '999' },
-        itens: [
-          {
-            code: '7891000100103',
-            description: '[TESTE] Arroz Tipo 1 5kg',
-            category: 'Seco',
-            company: 'Alimentos RS',
-            location: 'A-01',
-            expected: 20,
-            counted: 20,
-            entries: 20,
-            exits: 0,
-            diff: 0,
-            status: 'ok',
-            operatorName: 'Operador Teste',
-            updatedAt: now,
-          },
-          {
-            code: '7891000200209',
-            description: '[TESTE] Feijão Carioca 1kg',
-            category: 'Seco',
-            company: 'Alimentos RS',
-            location: 'A-02',
-            expected: 30,
-            counted: 28,
-            entries: 30,
-            exits: 2,
-            diff: -2,
-            status: 'missing',
-            operatorName: 'Operador Teste',
-            updatedAt: now,
-          },
-          {
-            code: 'HF-TOMATE',
-            description: '[TESTE] Tomate Italiano',
-            category: 'Hortifrúti',
-            location: 'Banca 01',
-            unit: 'kg',
-            expected: 15,
-            counted: 14.35,
-            diff: -0.65,
-            status: 'missing',
-            operatorName: 'Operador Teste',
-            updatedAt: now,
-          },
-          {
-            code: 'HF-ALFACE',
-            description: '[TESTE] Alface Crespa (Folhas)',
-            category: 'Hortifrúti',
-            location: 'Folhas 02',
-            unit: 'g',
-            expected: 500,
-            counted: 500,
-            diff: 0,
-            status: 'ok',
-            operatorName: 'Operador Teste',
-            updatedAt: now,
-          },
-        ],
-      };
-      try {
-        const res = await fetch('/api/auditoria/enviar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(testPayload),
-        });
-        if (!res.ok) throw new Error('Falha ao enviar coleta de teste');
-        await loadData();
-        showDesktopToast('Modo Teste: Coleta simulada (Seco + Hortifrúti) recebida!');
-      } catch {
-        showDesktopToast('Erro ao simular coleta no servidor.');
-      }
-    });
 
     try {
       const justUpdatedRaw = localStorage.getItem('rsdev_just_updated_info');

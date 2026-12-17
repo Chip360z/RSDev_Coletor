@@ -147,21 +147,26 @@ function updateOnlineBadge(syncing = false) {
     }
     return;
   }
+  const isCellular = navigator.connection?.type === 'cellular';
   if (serverConnected) {
-    els.statusBadge.textContent = '● Conectado';
+    els.statusBadge.textContent = isCellular ? '● 4G/5G Conectado' : '● Conectado';
     els.statusBadge.className = 'badge badge-connected';
     if (netStatusEl) {
-      netStatusEl.textContent = '● Conectado na Rede e Funcionando';
+      netStatusEl.textContent = isCellular
+        ? '● Conectado via Dados Móveis (4G/5G) e Funcionando'
+        : '● Conectado na Rede e Funcionando';
       netStatusEl.style.color = '#34d399';
       netStatusEl.style.borderColor = 'rgba(16,185,129,0.35)';
       netStatusEl.style.background = 'rgba(16,185,129,0.14)';
     }
     return;
   }
-  els.statusBadge.textContent = 'Wi-Fi / Online';
+  els.statusBadge.textContent = isCellular ? 'Dados Móveis' : 'Wi-Fi / Online';
   els.statusBadge.className = 'badge badge-online';
   if (netStatusEl) {
-    netStatusEl.textContent = '● Conectado na Rede (Aguardando Desktop)';
+    netStatusEl.textContent = isCellular
+      ? '● Dados Móveis (4G/5G) Ativos (Aguardando Servidor)'
+      : '● Conectado na Rede (Aguardando Desktop)';
     netStatusEl.style.color = '#38bdf8';
     netStatusEl.style.borderColor = 'rgba(14,165,233,0.35)';
     netStatusEl.style.background = 'rgba(14,165,233,0.12)';
@@ -1539,6 +1544,30 @@ function renderHortifrutiSuggestions(query) {
   const wifiNetPasswordInput = document.getElementById('wifi-net-password');
   let selectedWifiSsid = '';
 
+  document.getElementById('btn-use-mobile-data')?.addEventListener('click', async () => {
+    const wifiPlugin = window.Capacitor?.Plugins?.WifiConnect;
+    if (wifiPlugin?.useMobileData) {
+      try {
+        await wifiPlugin.useMobileData();
+      } catch {
+        // segue
+      }
+    }
+    updateOnlineBadge();
+    if (state.serverUrl) {
+      const ok = await probeServerUrl(state.serverUrl, 1800);
+      serverConnected = Boolean(ok);
+      updateOnlineBadge();
+      if (ok) {
+        appendSyncLog(`Conectado via Dados Móveis em: ${ok}`);
+        showToast('Conectado via Dados Móveis (4G/5G)!');
+        return;
+      }
+    }
+    appendSyncLog('Modo Dados Móveis (4G/5G) ativo. Para sincronizar fora do Wi-Fi local, informe a URL externa do servidor na área Dev.');
+    showToast('Dados Móveis (4G/5G) ativados!');
+  });
+
   btnWifiNearby?.addEventListener('click', async () => {
     const wifiPlugin = window.Capacitor?.Plugins?.WifiConnect;
     if (!wifiPlugin) {
@@ -1612,11 +1641,11 @@ function renderHortifrutiSuggestions(query) {
   document.getElementById('btn-wifi-connect')?.addEventListener('click', async () => {
     let raw = (els.wifiManualUrl?.value || '').trim();
     if (!raw) {
-      showToast('Digite o IP ou endereço do servidor Desktop.');
+      showToast('Digite o IP ou URL do servidor Desktop.');
       return;
     }
     if (!/^https?:\/\//i.test(raw)) raw = `http://${raw}`;
-    if (!/:\d+(\/|$)/.test(raw.replace(/^https?:\/\//i, ''))) {
+    if (raw.startsWith('http://') && !/:\d+(\/|$)/.test(raw.replace(/^http:\/\//i, ''))) {
       raw = `${raw.replace(/\/+$/, '')}:3000`;
     }
     const ok = await probeServerUrl(raw);
@@ -4223,52 +4252,6 @@ if (els.updateCurrentVersion) {
 }
 updateOnlineBadge();
 bindEvents();
-document.getElementById('btn-mobile-test-sim')?.addEventListener('click', () => {
-  const now = new Date().toISOString();
-  const opName = localStorage.getItem('rsdev_operator_name') || 'Operador Teste';
-  const testCatalog = {
-    '7891000100103': { code: '7891000100103', sku: 'TEST-01', description: '[TESTE] Arroz Tipo 1 5kg', expected: 10, location: 'A-01', company: 'Alimentos RS', isTest: true },
-    '7891000200209': { code: '7891000200209', sku: 'TEST-02', description: '[TESTE] Feijão Carioca 1kg', expected: 15, location: 'A-02', company: 'Alimentos RS', isTest: true },
-    'HF-TOMATE': { code: 'HF-TOMATE', sku: 'HF-01', description: '[TESTE] Tomate Italiano', expected: 12, location: 'Hortifrúti', company: 'Hortifrúti', category: 'Hortifrúti', isTest: true },
-    'HF-ALFACE': { code: 'HF-ALFACE', sku: 'HF-02', description: '[TESTE] Alface Crespa', expected: 400, location: 'Folhas', company: 'Hortifrúti', category: 'Hortifrúti', isTest: true },
-  };
-  const testCounts = {
-    '7891000100103': { qty: 10, entries: 10, exits: 0, location: 'A-01', category: 'Seco', operatorName: opName, updatedAt: now, isTest: true },
-    '7891000200209': { qty: 13, entries: 15, exits: 2, location: 'A-02', category: 'Seco', operatorName: opName, updatedAt: now, isTest: true },
-    'HF-TOMATE': { qty: 11.45, unit: 'kg', location: 'Hortifrúti', category: 'Hortifrúti', customDescription: '[TESTE] Tomate Italiano', customCompany: 'Hortifrúti', operatorName: opName, updatedAt: now, isTest: true },
-    'HF-ALFACE': { qty: 400, unit: 'g', location: 'Folhas', category: 'Hortifrúti', customDescription: '[TESTE] Alface Crespa', customCompany: 'Hortifrúti', operatorName: opName, updatedAt: now, isTest: true },
-  };
-  Object.assign(state.catalog, testCatalog);
-  Object.assign(state.counts, testCounts);
-  const timeStr = new Date().toLocaleTimeString('pt-BR');
-  state.history.unshift(
-    { code: '7891000100103', qtyAdded: 10, movement: 'entrada', fardoInfo: '', totalAfter: 10, description: '[TESTE] Arroz Tipo 1 5kg', company: 'Alimentos RS', photo: '', time: timeStr, isTest: true },
-    { code: '7891000200209', qtyAdded: 13, movement: 'entrada', fardoInfo: '', totalAfter: 13, description: '[TESTE] Feijão Carioca 1kg', company: 'Alimentos RS', photo: '', time: timeStr, isTest: true },
-    { code: 'HF-TOMATE', qtyAdded: 11.45, movement: 'entrada', fardoInfo: '11.45 kg', totalAfter: '11.45 kg', description: '[TESTE] Tomate Italiano', company: 'Hortifrúti', photo: '', time: timeStr, isTest: true },
-    { code: 'HF-ALFACE', qtyAdded: 400, movement: 'entrada', fardoInfo: '400 g', totalAfter: '400 g', description: '[TESTE] Alface Crespa', company: 'Hortifrúti', photo: '', time: timeStr, isTest: true }
-  );
-  saveCatalog(state.catalog);
-  saveCounts(state.counts);
-  saveHistory(state.history);
-  renderAll();
-  renderHortifrutiRecent();
-  showToast('Modo Teste: 4 itens (Seco + Hortifrúti) simulados!');
-});
-document.getElementById('btn-mobile-test-clear')?.addEventListener('click', () => {
-  for (const k of Object.keys(state.catalog)) {
-    if (state.catalog[k]?.isTest) delete state.catalog[k];
-  }
-  for (const k of Object.keys(state.counts)) {
-    if (state.counts[k]?.isTest) delete state.counts[k];
-  }
-  state.history = (state.history || []).filter((h) => !h?.isTest);
-  saveCatalog(state.catalog);
-  saveCounts(state.counts);
-  saveHistory(state.history);
-  renderAll();
-  renderHortifrutiRecent();
-  showToast('Modo Teste: dados de teste removidos.');
-});
 updateFardoTotalLabel();
 renderAll();
 renderHortifrutiRecent();

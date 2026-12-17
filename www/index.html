@@ -331,6 +331,10 @@
             📶 Procurar Redes Wi-Fi Próximas
           </button>
 
+          <button type="button" id="btn-use-mobile-data" class="btn btn-secondary btn-block mt-sm">
+            📡 Usar Dados Móveis (4G/5G)
+          </button>
+
           <div id="wifi-nearby-list" class="item-list mt-sm hidden"></div>
 
           <div id="wifi-password-box" class="scan-row mt-sm hidden" style="padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--bg);">
@@ -372,7 +376,7 @@
             </button>
 
             <div class="input-group mt-sm">
-              <input type="text" id="wifi-manual-url" class="input" placeholder="Ou digite o IP do PC (ex: 192.168.1.10)" autocomplete="off" />
+              <input type="text" id="wifi-manual-url" class="input" placeholder="IP do PC ou URL externa (ex: https://...)" autocomplete="off" />
               <button type="button" id="btn-wifi-connect" class="btn btn-secondary">Conectar</button>
             </div>
 
@@ -401,15 +405,6 @@
           <button type="button" id="btn-sync-operators" class="btn btn-secondary btn-block mt-sm">
             👥 Carregar Funcionários do Desktop
           </button>
-        </div>
-
-        <div class="card">
-          <h2>🧪 Modo Teste</h2>
-          <p class="help-text">Simule bipagens de produtos Secos e Hortifrúti para testar auditoria e sincronização.</p>
-          <div class="btn-grid">
-            <button type="button" id="btn-mobile-test-sim" class="btn btn-primary">Simular Coleta</button>
-            <button type="button" id="btn-mobile-test-clear" class="btn btn-secondary">Limpar Teste</button>
-          </div>
         </div>
 
         <div class="card">
