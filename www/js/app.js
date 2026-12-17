@@ -52,6 +52,11 @@ const els = {
   lastScanCounts: document.getElementById('last-scan-counts'),
 
   recentList: document.getElementById('recent-list'),
+  hfItemInput: document.getElementById('hf-item-input'),
+  hfQtyInput: document.getElementById('hf-qty-input'),
+  hfUnitSelect: document.getElementById('hf-unit-select'),
+  hfLocationInput: document.getElementById('hf-location-input'),
+  hfRecentList: document.getElementById('hf-recent-list'),
   auditSearch: document.getElementById('audit-search'),
   auditList: document.getElementById('audit-list'),
 
@@ -777,6 +782,93 @@ function applyScanMode(mode) {
     });
   });
 
+function renderHortifrutiRecent() {
+  if (!els.hfRecentList) return;
+  const hfItems = state.history.filter((h) => h.isHortifruti).slice(0, 20);
+  if (hfItems.length === 0) {
+    els.hfRecentList.innerHTML = '<div class="empty-state">Nenhuma coleta de hortifrúti registrada ainda.</div>';
+    return;
+  }
+  els.hfRecentList.innerHTML = hfItems
+    .map(
+      (h) => `
+      <div class="list-item">
+        <div class="list-item-info">
+          <div class="list-item-company">Hortifrúti</div>
+          <div class="list-item-desc">${escapeHtml(h.description)}</div>
+          <div class="list-item-code">${escapeHtml(h.code)} • ${formatTime(h.time)}${h.location ? ' • ' + escapeHtml(h.location) : ''}</div>
+        </div>
+        <span class="qty-pill">+${h.qtyAdded} ${escapeHtml(h.unit || 'kg')}</span>
+      </div>`
+    )
+    .join('');
+}
+
+function registerHortifruti() {
+  const rawName = (els.hfItemInput?.value || '').trim();
+  if (!rawName) {
+    showToast('Informe ou selecione o item de hortifrúti.');
+    els.hfItemInput?.focus();
+    return;
+  }
+
+  const parsedQty = Number(String(els.hfQtyInput?.value || '').replace(',', '.'));
+  if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+    showToast('Informe um peso ou quantidade válida.');
+    els.hfQtyInput?.focus();
+    return;
+  }
+
+  const qtyToAdd = Math.round(parsedQty * 1000) / 1000;
+  const unit = els.hfUnitSelect?.value || 'kg';
+  const location = (els.hfLocationInput?.value || '').trim();
+  const isCode = /^\d{3,}$/.test(rawName);
+  const slug = rawName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  const code = isCode ? rawName : `HF-${slug || Date.now()}`;
+  const catItem = state.catalog[code];
+  const prev = state.counts[code]?.qty || 0;
+  const nextQty = Math.round((prev + qtyToAdd) * 1000) / 1000;
+  const nowIso = new Date().toISOString();
+  const displayDesc = catItem?.description || (isCode ? `Hortifrúti ${code}` : `${rawName} (${unit})`);
+
+  state.counts[code] = {
+    qty: nextQty,
+    fardos: state.counts[code]?.fardos || 0,
+    customDescription: catItem?.description ? '' : displayDesc,
+    customCompany: 'Hortifrúti',
+    customPhoto: state.counts[code]?.customPhoto || '',
+    location: location || state.counts[code]?.location || catItem?.location || '',
+    updatedAt: nowIso,
+  };
+
+  state.history.unshift({
+    code,
+    description: displayDesc,
+    qtyAdded: qtyToAdd,
+    unit,
+    isHortifruti: true,
+    fardosAdded: 0,
+    location,
+    time: nowIso,
+  });
+
+  saveCounts(state.counts);
+  saveHistory(state.history);
+  playBeep(false);
+  triggerHaptic();
+  renderAll();
+  renderHortifrutiRecent();
+  scheduleAutoSync();
+
+  els.hfItemInput.value = '';
+  showToast(`Hortifrúti registrado: +${qtyToAdd} ${unit}`);
+}
+
   document.getElementById('btn-camera-scan').addEventListener('click', async () => {
     stopCameraFn = await scanWithCamera({
       videoEl: els.cameraVideo,
@@ -788,6 +880,61 @@ function applyScanMode(mode) {
         showToast(msg);
       },
       onCode: (code) => registerScan(code),
+    });
+  });
+
+  document.getElementById('btn-hf-add')?.addEventListener('click', registerHortifruti);
+
+  els.hfItemInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      registerHortifruti();
+    }
+  });
+
+  document.getElementById('hf-quick-items')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-hf-item]');
+    if (!chip || !els.hfItemInput) return;
+    els.hfItemInput.value = chip.dataset.hfItem;
+    els.hfQtyInput?.focus();
+  });
+
+  document.getElementById('hf-qty-presets')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-hf-add]');
+    if (!chip || !els.hfQtyInput) return;
+    const addVal = Number(chip.dataset.hfAdd) || 0;
+    const current = Number(String(els.hfQtyInput.value || '0').replace(',', '.')) || 0;
+    els.hfQtyInput.value = String(Math.round((current + addVal) * 1000) / 1000);
+  });
+
+  document.getElementById('btn-hf-camera')?.addEventListener('click', async () => {
+    stopCameraFn = await scanWithCamera({
+      videoEl: els.cameraVideo,
+      modalEl: els.cameraModal,
+      mode: 'barcode',
+      getMode: () => scanMode,
+      onStatus: (msg) => {
+        els.cameraStatus.textContent = msg;
+      },
+      onCode: (code) => {
+        if (els.hfItemInput) {
+          // Etiqueta de balança (13 dígitos começando com 2): extrai código e peso em kg
+          if (/^2\d{12}$/.test(code)) {
+            const plu = code.slice(1, 5);
+            const weightKg = parseInt(code.slice(7, 12), 10) / 1000;
+            els.hfItemInput.value = plu;
+            if (weightKg > 0 && els.hfQtyInput && els.hfUnitSelect) {
+              els.hfUnitSelect.value = 'kg';
+              els.hfQtyInput.value = String(weightKg);
+            }
+            showToast(`Balança lida: PLU ${plu} (${weightKg} kg)`);
+          } else {
+            els.hfItemInput.value = code;
+          }
+        }
+        playBeep(false);
+        triggerHaptic();
+      },
     });
   });
 
@@ -1242,6 +1389,7 @@ updateOnlineBadge();
 bindEvents();
 updateFardoTotalLabel();
 renderAll();
+renderHortifrutiRecent();
 refreshServerConnection();
 setInterval(refreshServerConnection, 15000);
 checkPostUpdatePopup();

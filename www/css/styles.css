@@ -410,7 +410,7 @@ html, body {
 
 .fardo-presets {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
   margin-top: 8px;
 }
@@ -810,7 +810,7 @@ html, body {
   background-color: var(--surface);
   border-top: 1px solid var(--surface-alt);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   z-index: 50;
 }
 
@@ -834,6 +834,26 @@ html, body {
 
 .nav-icon {
   font-size: 1.2rem;
+}
+
+.hf-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.hf-form-row {
+  display: grid;
+  grid-template-columns: 1fr 124px;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hf-presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 8px;
 }
 
 /* Camera Modal */
@@ -860,7 +880,24 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 10px;
+}
+
+.modal-header h3 {
+  font-size: 0.98rem;
+  line-height: 1.2;
+}
+
+.modal-header .brand-wrap {
+  gap: 8px;
+  min-width: 0;
+}
+
+.modal-header .brand-logo {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
 }
 
 .video-wrapper {
