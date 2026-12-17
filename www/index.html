@@ -54,6 +54,10 @@
       <!-- ABA 1: BIPAR -->
       <section id="tab-scan" class="tab-panel active">
         <div class="card scan-card">
+          <div class="movement-bar" role="group" aria-label="Tipo de movimentação">
+            <button type="button" class="movement-btn active" data-movement="entrada">➕ Entrada</button>
+            <button type="button" class="movement-btn" data-movement="saida">➖ Saída</button>
+          </div>
           <div class="scan-row">
             <label for="location-input" class="field-label">Localização / Rua (opcional)</label>
             <input type="text" id="location-input" class="input" placeholder="Ex: A-01-03" autocomplete="off" />
@@ -78,37 +82,44 @@
             </div>
           </div>
 
-          <!-- Controle de Fardos / Fardamento -->
+          <!-- Modo de Coleta: Manual (1 un.), Qtd. Manual ou Caixa / Fardo -->
           <div class="fardo-box">
             <div class="fardo-header">
-              <label class="toggle-label">
-                <input type="checkbox" id="chk-fardo-mode" />
-                <span>Modo Fardo</span>
-              </label>
+              <span class="field-label">Modo de coleta</span>
               <span class="fardo-total" id="fardo-total-label">Total: <strong>1</strong> un.</span>
             </div>
 
+            <div class="scan-mode-bar" role="group" aria-label="Modo de coleta">
+              <button type="button" class="scan-mode-btn active" data-collect-mode="single">Manual (1 un.)</button>
+              <button type="button" class="scan-mode-btn" data-collect-mode="manual">Qtd. Manual</button>
+              <button type="button" class="scan-mode-btn" data-collect-mode="box">Caixa / Fardo</button>
+            </div>
+
+            <input type="checkbox" id="chk-fardo-mode" hidden />
+
             <div id="fardo-fields" class="fardo-fields hidden">
               <div class="fardo-input-col">
-                <label for="fardo-qty" class="field-label">Qtd. Fardos</label>
+                <label for="fardo-qty" class="field-label">Qtd. Caixas</label>
                 <input type="number" id="fardo-qty" class="input input-sm" value="1" min="1" step="1" />
               </div>
               <span class="fardo-times">×</span>
               <div class="fardo-input-col">
-                <label for="fardo-units" class="field-label">Un. por Fardo</label>
+                <label for="fardo-units" class="field-label">Un. na Caixa</label>
                 <input type="number" id="fardo-units" class="input input-sm" value="12" min="1" step="1" />
               </div>
             </div>
             <div id="fardo-presets" class="fardo-presets hidden">
-              <button type="button" class="chip" data-fardo-units="6">Fardo 6</button>
-              <button type="button" class="chip" data-fardo-units="10">Fardo 10</button>
-              <button type="button" class="chip" data-fardo-units="12">Fardo 12</button>
-              <button type="button" class="chip" data-fardo-units="24">Fardo 24</button>
+              <button type="button" class="chip" data-fardo-units="6">Cx 6</button>
+              <button type="button" class="chip" data-fardo-units="10">Cx 10</button>
+              <button type="button" class="chip" data-fardo-units="12">Cx 12</button>
+              <button type="button" class="chip" data-fardo-units="24">Cx 24</button>
+              <button type="button" class="chip" data-fardo-units="30">Cx 30</button>
+              <button type="button" class="chip" data-fardo-units="48">Cx 48</button>
             </div>
           </div>
 
           <div class="scan-controls">
-            <div class="qty-control" id="unit-qty-control">
+            <div class="qty-control hidden" id="unit-qty-control">
               <span class="field-label">Qtd avulsa:</span>
               <div class="qty-stepper">
                 <button type="button" id="btn-qty-minus" class="btn btn-secondary btn-sm">-</button>
@@ -168,29 +179,16 @@
       <section id="tab-hortifruti" class="tab-panel">
         <div class="card">
           <h2>Coleta de Hortifrúti</h2>
-          <p class="help-text">Selecione um item rápido, digite o nome/PLU ou bipe o código de balança.</p>
-
-          <div class="hf-chips" id="hf-quick-items">
-            <button type="button" class="chip" data-hf-item="Banana">🍌 Banana</button>
-            <button type="button" class="chip" data-hf-item="Tomate">🍅 Tomate</button>
-            <button type="button" class="chip" data-hf-item="Batata">🥔 Batata</button>
-            <button type="button" class="chip" data-hf-item="Cebola">🧅 Cebola</button>
-            <button type="button" class="chip" data-hf-item="Maçã">🍎 Maçã</button>
-            <button type="button" class="chip" data-hf-item="Laranja">🍊 Laranja</button>
-            <button type="button" class="chip" data-hf-item="Alface">🥬 Alface</button>
-            <button type="button" class="chip" data-hf-item="Cenoura">🥕 Cenoura</button>
-            <button type="button" class="chip" data-hf-item="Mamão">🥭 Mamão</button>
-            <button type="button" class="chip" data-hf-item="Melancia">🍉 Melancia</button>
-            <button type="button" class="chip" data-hf-item="Limão">🍋 Limão</button>
-            <button type="button" class="chip" data-hf-item="Ovos">🥚 Ovos</button>
-          </div>
+          <p class="help-text">Digite o nome da fruta/legume, PLU ou bipe o código de balança.</p>
 
           <div class="scan-row mt-sm">
             <label for="hf-item-input" class="field-label">Produto / Código PLU ou Balança</label>
             <div class="input-group">
-              <input type="text" id="hf-item-input" class="input" placeholder="Ex: Tomate Italiano ou 20015..." autocomplete="off" />
+              <input type="text" id="hf-item-input" class="input" placeholder="Digite a fruta ou legume (ex: Tomate, Banana)..." autocomplete="off" />
               <button type="button" id="btn-hf-camera" class="btn btn-secondary" title="Ler código com câmera">📷</button>
             </div>
+            <div id="hf-suggestions" class="hf-suggestions hidden"></div>
+            <div id="hf-stock-info" class="wifi-connected-info hidden"></div>
           </div>
 
           <div class="hf-form-row">
@@ -202,19 +200,20 @@
               <label for="hf-unit-select" class="field-label">Unidade</label>
               <select id="hf-unit-select" class="input">
                 <option value="kg">Kg (Peso)</option>
+                <option value="g">Gramas (g)</option>
                 <option value="cx">Caixa (Cx)</option>
                 <option value="un">Unidade (Un)</option>
-                <option value="maço">Maço / Bdj</option>
+                <option value="maço">Maço / Folha</option>
               </select>
             </div>
           </div>
 
           <div class="hf-presets" id="hf-qty-presets">
+            <button type="button" class="chip" data-hf-add="0.1">+0.1</button>
+            <button type="button" class="chip" data-hf-add="0.25">+0.25</button>
             <button type="button" class="chip" data-hf-add="0.5">+0.5</button>
             <button type="button" class="chip" data-hf-add="1">+1</button>
-            <button type="button" class="chip" data-hf-add="2">+2</button>
             <button type="button" class="chip" data-hf-add="5">+5</button>
-            <button type="button" class="chip" data-hf-add="10">+10</button>
           </div>
 
           <div class="scan-row mt-sm">
@@ -222,16 +221,21 @@
             <input type="text" id="hf-location-input" class="input" placeholder="Ex: Banca 02 / Câmara Fria" autocomplete="off" />
           </div>
 
-          <button type="button" id="btn-hf-add" class="btn btn-accent btn-block mt-sm">
-            🥬 Registrar Hortifrúti
-          </button>
+          <div class="btn-grid mt-sm">
+            <button type="button" id="btn-hf-add" class="btn btn-accent">
+              ➕ Somar Peso
+            </button>
+            <button type="button" id="btn-hf-set" class="btn btn-primary">
+              ⚖️ Atualizar Estoque
+            </button>
+          </div>
         </div>
 
         <div class="section-header">
-          <h2>Últimas Coletas Hortifrúti</h2>
+          <h2>Estoque Hortifrúti (Auditoria)</h2>
         </div>
         <div id="hf-recent-list" class="item-list">
-          <div class="empty-state">Nenhuma coleta de hortifrúti registrada ainda.</div>
+          <div class="empty-state">Nenhum item de hortifrúti no estoque ainda.</div>
         </div>
       </section>
 

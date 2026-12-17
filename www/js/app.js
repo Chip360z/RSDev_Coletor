@@ -53,6 +53,8 @@ const els = {
 
   recentList: document.getElementById('recent-list'),
   hfItemInput: document.getElementById('hf-item-input'),
+  hfSuggestions: document.getElementById('hf-suggestions'),
+  hfStockInfo: document.getElementById('hf-stock-info'),
   hfQtyInput: document.getElementById('hf-qty-input'),
   hfUnitSelect: document.getElementById('hf-unit-select'),
   hfLocationInput: document.getElementById('hf-location-input'),
@@ -196,6 +198,49 @@ function updateFardoTotalLabel() {
     : `Total: <strong>${qtyToAdd}</strong> un.`;
 }
 
+let movementType = localStorage.getItem('rsdev_movement_type') || 'entrada';
+if (!['entrada', 'saida'].includes(movementType)) movementType = 'entrada';
+
+function applyMovementType(type) {
+  movementType = type === 'saida' ? 'saida' : 'entrada';
+  localStorage.setItem('rsdev_movement_type', movementType);
+  document.querySelectorAll('[data-movement]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.movement === movementType);
+  });
+}
+
+function applyCollectMode(mode) {
+  const validMode = ['single', 'manual', 'box'].includes(mode) ? mode : 'single';
+  localStorage.setItem('rsdev_collect_mode', validMode);
+
+  document.querySelectorAll('[data-collect-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.collectMode === validMode);
+  });
+
+  const isBox = validMode === 'box';
+  const isManual = validMode === 'manual';
+  els.chkFardoMode.checked = isBox;
+  if (validMode === 'single') {
+    els.qtyStep.value = '1';
+  }
+
+  els.fardoFields.classList.toggle('hidden', !isBox);
+  els.fardoPresets.classList.toggle('hidden', !isBox);
+  els.unitQtyControl.classList.toggle('hidden', !isManual);
+  updateFardoTotalLabel();
+}
+
+function findCatalogItemByCode(code) {
+  if (state.catalog[code]) return state.catalog[code];
+  // Se bipar caixa DUN-14 (14 dígitos), tenta localizar o EAN-13 correspondente na base
+  if (/^\d{14}$/.test(code)) {
+    const eanBody = code.slice(1, 13);
+    const matchKey = Object.keys(state.catalog).find((k) => k.length === 13 && k.startsWith(eanBody));
+    if (matchKey) return state.catalog[matchKey];
+  }
+  return null;
+}
+
 function registerScan(rawCode) {
   const parsed = parseScannedPayload(rawCode);
   if (!parsed) return;
@@ -207,23 +252,31 @@ function registerScan(rawCode) {
     photo: qrPhoto,
     unitsPerFardo: qrFardoUnits,
   } = parsed;
-  if (qrFardoUnits > 0 && els.chkFardoMode.checked) {
-    els.fardoUnits.value = qrFardoUnits;
-    updateFardoTotalLabel();
+
+  const catItem = findCatalogItemByCode(code);
+  const knownBoxUnits = qrFardoUnits || catItem?.unitsPerFardo || state.counts[code]?.unitsPerFardo || 0;
+  if (knownBoxUnits > 0) {
+    els.fardoUnits.value = String(knownBoxUnits);
+    applyCollectMode('box');
   }
 
   const { qtyToAdd, fardosAdded, unitsPerFardo, isFardo } = getScanIncrement();
   const location = els.locationInput.value.trim();
-  const catItem = state.catalog[code];
+  const isExit = movementType === 'saida';
   const prev = state.counts[code]?.qty || 0;
   const prevFardos = state.counts[code]?.fardos || 0;
-  const nextQty = prev + qtyToAdd;
-  const nextFardos = prevFardos + fardosAdded;
+  const prevEntries = state.counts[code]?.entries || 0;
+  const prevExits = state.counts[code]?.exits || 0;
+  const nextQty = isExit ? Math.max(0, prev - qtyToAdd) : prev + qtyToAdd;
+  const nextFardos = isExit ? Math.max(0, prevFardos - fardosAdded) : prevFardos + fardosAdded;
   const nowIso = new Date().toISOString();
 
   state.counts[code] = {
     qty: nextQty,
     fardos: nextFardos,
+    entries: isExit ? prevEntries : prevEntries + qtyToAdd,
+    exits: isExit ? prevExits + qtyToAdd : prevExits,
+    unitsPerFardo: isFardo ? unitsPerFardo : (state.counts[code]?.unitsPerFardo || 0),
     customDescription: qrDesc || state.counts[code]?.customDescription || '',
     customCompany: qrCompany || state.counts[code]?.customCompany || '',
     customPhoto: qrPhoto || state.counts[code]?.customPhoto || '',
@@ -239,6 +292,7 @@ function registerScan(rawCode) {
   state.history.unshift({
     code,
     qtyAdded: qtyToAdd,
+    movement: movementType,
     fardoInfo: isFardo ? `${fardosAdded} fardo(s) × ${unitsPerFardo} un.` : '',
     fardosAdded,
     totalAfter: nextQty,
@@ -343,7 +397,9 @@ function renderLastScan({
   els.lastScanDesc.textContent = resolvedDesc;
   els.lastScanCode.textContent = `Cód: ${code}${catItem?.sku ? ' • SKU: ' + catItem.sku : ''}`;
   els.lastScanMeta.textContent = resolvedLocation ? `Local: ${resolvedLocation}` : '';
-  const fardoTxt = isFardo ? ` (+${fardosAdded} fardo×${unitsPerFardo} = +${qtyToAdd} un.)` : '';
+  const sign = movementType === 'saida' ? '-' : '+';
+  const movLabel = movementType === 'saida' ? 'Saída' : 'Entrada';
+  const fardoTxt = isFardo ? ` (${movLabel} ${sign}${fardosAdded} cx×${unitsPerFardo} = ${sign}${qtyToAdd} un.)` : ` (${movLabel} ${sign}${qtyToAdd} un.)`;
   els.lastScanCounts.textContent = catItem
     ? `Contado: ${nextQty} / Esperado: ${expected}${fardoTxt}`
     : `Contado: ${nextQty}${fardoTxt}`;
@@ -385,7 +441,7 @@ function renderRecentHistory() {
           ${h.company || state.catalog[h.code]?.company ? `<div class="list-item-company">${escapeHtml(h.company || state.catalog[h.code]?.company)}</div>` : ''}
           <div class="list-item-desc">${escapeHtml(h.description)}</div>
           <div class="list-item-code">${escapeHtml(h.code)}</div>
-          <div class="list-item-meta">${escapeHtml(h.time)} • +${h.qtyAdded} un.${h.fardoInfo ? ' (' + escapeHtml(h.fardoInfo) + ')' : ''}</div>
+          <div class="list-item-meta">${escapeHtml(h.time)} • ${h.movement === 'saida' ? 'Saída -' : 'Entrada +'}${h.qtyAdded} un.${h.fardoInfo ? ' (' + escapeHtml(h.fardoInfo) + ')' : ''}</div>
         </div>
         <div class="list-item-actions">
           <span class="qty-pill">${h.totalAfter}</span>
@@ -732,12 +788,22 @@ function bindEvents() {
   });
   els.qtyStep.addEventListener('input', updateFardoTotalLabel);
 
+  applyMovementType(movementType);
+  document.querySelectorAll('[data-movement]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyMovementType(btn.dataset.movement);
+    });
+  });
+
+  applyCollectMode(localStorage.getItem('rsdev_collect_mode') || 'single');
+  document.querySelectorAll('[data-collect-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyCollectMode(btn.dataset.collectMode);
+    });
+  });
+
   els.chkFardoMode.addEventListener('change', () => {
-    const active = els.chkFardoMode.checked;
-    els.fardoFields.classList.toggle('hidden', !active);
-    els.fardoPresets.classList.toggle('hidden', !active);
-    els.unitQtyControl.classList.toggle('hidden', active);
-    updateFardoTotalLabel();
+    applyCollectMode(els.chkFardoMode.checked ? 'box' : 'manual');
   });
 
   els.fardoQty.addEventListener('input', updateFardoTotalLabel);
@@ -782,29 +848,80 @@ function applyScanMode(mode) {
     });
   });
 
-function renderHortifrutiRecent() {
-  if (!els.hfRecentList) return;
-  const hfItems = state.history.filter((h) => h.isHortifruti).slice(0, 20);
-  if (hfItems.length === 0) {
-    els.hfRecentList.innerHTML = '<div class="empty-state">Nenhuma coleta de hortifrúti registrada ainda.</div>';
+function resolveHortifrutiCode(rawName) {
+  const clean = String(rawName || '').trim();
+  if (!clean) return '';
+  if (/^\d{3,}$/.test(clean)) return clean;
+  const slug = clean
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  return `HF-${slug || 'ITEM'}`;
+}
+
+function updateHortifrutiStockInfo(rawName) {
+  if (!els.hfStockInfo) return;
+  const clean = String(rawName || '').trim();
+  if (!clean) {
+    els.hfStockInfo.classList.add('hidden');
+    els.hfStockInfo.textContent = '';
     return;
   }
-  els.hfRecentList.innerHTML = hfItems
-    .map(
-      (h) => `
+
+  const code = resolveHortifrutiCode(clean);
+  const cnt = state.counts[code];
+  const cat = state.catalog[code];
+  const inStock = cnt ? Number(cnt.qty || 0) : 0;
+  const unit = cnt?.unit || els.hfUnitSelect?.value || 'kg';
+
+  if (cnt || cat) {
+    const expectedTxt = cat ? ` • Esperado: ${cat.expected} ${unit}` : '';
+    els.hfStockInfo.textContent = `No estoque ainda: ${inStock} ${unit}${expectedTxt}`;
+    els.hfStockInfo.classList.remove('hidden');
+  } else {
+    els.hfStockInfo.textContent = 'No estoque ainda: 0 (novo item)';
+    els.hfStockInfo.classList.remove('hidden');
+  }
+}
+
+function renderHortifrutiRecent() {
+  if (!els.hfRecentList) return;
+  const hfEntries = Object.entries(state.counts)
+    .filter(([code, cnt]) => cnt?.customCompany === 'Hortifrúti' || code.startsWith('HF-'))
+    .sort((a, b) => String(b[1].updatedAt || '').localeCompare(String(a[1].updatedAt || '')));
+
+  if (hfEntries.length === 0) {
+    els.hfRecentList.innerHTML = '<div class="empty-state">Nenhum item de hortifrúti no estoque ainda.</div>';
+    return;
+  }
+
+  els.hfRecentList.innerHTML = hfEntries
+    .map(([code, cnt]) => {
+      const cat = state.catalog[code];
+      const desc = cnt.customDescription || cat?.description || code;
+      const qty = Number(cnt.qty || 0);
+      const unit = cnt.unit || 'kg';
+      const expected = cat ? Number(cat.expected || 0) : 0;
+      const meta = cat
+        ? `Esperado: ${expected} ${unit} • No estoque: ${qty} ${unit}`
+        : `No estoque: ${qty} ${unit}${cnt.location ? ' • ' + escapeHtml(cnt.location) : ''}`;
+      return `
       <div class="list-item">
         <div class="list-item-info">
           <div class="list-item-company">Hortifrúti</div>
-          <div class="list-item-desc">${escapeHtml(h.description)}</div>
-          <div class="list-item-code">${escapeHtml(h.code)} • ${formatTime(h.time)}${h.location ? ' • ' + escapeHtml(h.location) : ''}</div>
+          <div class="list-item-desc">${escapeHtml(desc)}</div>
+          <div class="list-item-code">${escapeHtml(code)}</div>
+          <div class="list-item-meta">${meta}</div>
         </div>
-        <span class="qty-pill">+${h.qtyAdded} ${escapeHtml(h.unit || 'kg')}</span>
-      </div>`
-    )
+        <span class="qty-pill">${qty} ${escapeHtml(unit)}</span>
+      </div>`;
+    })
     .join('');
 }
 
-function registerHortifruti() {
+function registerHortifruti(replaceStock = false) {
   const rawName = (els.hfItemInput?.value || '').trim();
   if (!rawName) {
     showToast('Informe ou selecione o item de hortifrúti.');
@@ -813,32 +930,27 @@ function registerHortifruti() {
   }
 
   const parsedQty = Number(String(els.hfQtyInput?.value || '').replace(',', '.'));
-  if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+  if (!Number.isFinite(parsedQty) || parsedQty < 0 || (!replaceStock && parsedQty <= 0)) {
     showToast('Informe um peso ou quantidade válida.');
     els.hfQtyInput?.focus();
     return;
   }
 
-  const qtyToAdd = Math.round(parsedQty * 1000) / 1000;
+  const qtyValue = Math.round(parsedQty * 1000) / 1000;
   const unit = els.hfUnitSelect?.value || 'kg';
   const location = (els.hfLocationInput?.value || '').trim();
   const isCode = /^\d{3,}$/.test(rawName);
-  const slug = rawName
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
-  const code = isCode ? rawName : `HF-${slug || Date.now()}`;
+  const code = resolveHortifrutiCode(rawName);
   const catItem = state.catalog[code];
   const prev = state.counts[code]?.qty || 0;
-  const nextQty = Math.round((prev + qtyToAdd) * 1000) / 1000;
+  const nextQty = replaceStock ? qtyValue : Math.round((prev + qtyValue) * 1000) / 1000;
   const nowIso = new Date().toISOString();
-  const displayDesc = catItem?.description || (isCode ? `Hortifrúti ${code}` : `${rawName} (${unit})`);
+  const displayDesc = catItem?.description || (isCode ? `Hortifrúti ${code}` : rawName);
 
   state.counts[code] = {
     qty: nextQty,
     fardos: state.counts[code]?.fardos || 0,
+    unit,
     customDescription: catItem?.description ? '' : displayDesc,
     customCompany: 'Hortifrúti',
     customPhoto: state.counts[code]?.customPhoto || '',
@@ -849,7 +961,7 @@ function registerHortifruti() {
   state.history.unshift({
     code,
     description: displayDesc,
-    qtyAdded: qtyToAdd,
+    qtyAdded: replaceStock ? Math.round((nextQty - prev) * 1000) / 1000 : qtyValue,
     unit,
     isHortifruti: true,
     fardosAdded: 0,
@@ -866,7 +978,12 @@ function registerHortifruti() {
   scheduleAutoSync();
 
   els.hfItemInput.value = '';
-  showToast(`Hortifrúti registrado: +${qtyToAdd} ${unit}`);
+  updateHortifrutiStockInfo('');
+  showToast(
+    replaceStock
+      ? `Estoque atualizado: ${displayDesc} = ${nextQty} ${unit}`
+      : `Hortifrúti: +${qtyValue} ${unit} (Estoque: ${nextQty} ${unit})`
+  );
 }
 
   document.getElementById('btn-camera-scan').addEventListener('click', async () => {
@@ -883,20 +1000,152 @@ function registerHortifruti() {
     });
   });
 
-  document.getElementById('btn-hf-add')?.addEventListener('click', registerHortifruti);
+const HORTIFRUTI_CATALOG = [
+  { name: 'Banana Prata', type: 'Fruta' },
+  { name: 'Banana Nanica', type: 'Fruta' },
+  { name: 'Banana Maçã', type: 'Fruta' },
+  { name: 'Maçã Fuji', type: 'Fruta' },
+  { name: 'Maçã Gala', type: 'Fruta' },
+  { name: 'Laranja Pera', type: 'Fruta' },
+  { name: 'Laranja Lima', type: 'Fruta' },
+  { name: 'Limão Tahiti', type: 'Fruta' },
+  { name: 'Limão Siciliano', type: 'Fruta' },
+  { name: 'Mamão Papaya', type: 'Fruta' },
+  { name: 'Mamão Formosa', type: 'Fruta' },
+  { name: 'Melancia', type: 'Fruta' },
+  { name: 'Melão Amarelo', type: 'Fruta' },
+  { name: 'Abacaxi Pérola', type: 'Fruta' },
+  { name: 'Manga Tommy', type: 'Fruta' },
+  { name: 'Manga Palmer', type: 'Fruta' },
+  { name: 'Morango', type: 'Fruta' },
+  { name: 'Uva Vitória', type: 'Fruta' },
+  { name: 'Uva Itália', type: 'Fruta' },
+  { name: 'Goiaba', type: 'Fruta' },
+  { name: 'Maracujá', type: 'Fruta' },
+  { name: 'Abacate', type: 'Fruta' },
+  { name: 'Pera', type: 'Fruta' },
+  { name: 'Kiwi', type: 'Fruta' },
+  { name: 'Tangerina / Mexerica', type: 'Fruta' },
+  { name: 'Tomate Italiano', type: 'Legume' },
+  { name: 'Tomate Saladete', type: 'Legume' },
+  { name: 'Tomate Cereja', type: 'Legume' },
+  { name: 'Batata Inglesa', type: 'Legume' },
+  { name: 'Batata Doce', type: 'Legume' },
+  { name: 'Batata Asterix', type: 'Legume' },
+  { name: 'Cenoura', type: 'Legume' },
+  { name: 'Abobrinha', type: 'Legume' },
+  { name: 'Abóbora Cabotiá', type: 'Legume' },
+  { name: 'Abóbora Moranga', type: 'Legume' },
+  { name: 'Berinjela', type: 'Legume' },
+  { name: 'Beterraba', type: 'Legume' },
+  { name: 'Chuchu', type: 'Legume' },
+  { name: 'Pepino', type: 'Legume' },
+  { name: 'Pimentão Verde', type: 'Legume' },
+  { name: 'Pimentão Vermelho', type: 'Legume' },
+  { name: 'Pimentão Amarelo', type: 'Legume' },
+  { name: 'Quiabo', type: 'Legume' },
+  { name: 'Vagem', type: 'Legume' },
+  { name: 'Milho Verde', type: 'Legume' },
+  { name: 'Mandioca / Aipim', type: 'Legume' },
+  { name: 'Inhame', type: 'Legume' },
+  { name: 'Cebola Branca', type: 'Tempero' },
+  { name: 'Cebola Roxa', type: 'Tempero' },
+  { name: 'Alho', type: 'Tempero' },
+  { name: 'Gengibre', type: 'Tempero' },
+  { name: 'Alface Crespa', type: 'Folha' },
+  { name: 'Alface Americana', type: 'Folha' },
+  { name: 'Alface Lisa', type: 'Folha' },
+  { name: 'Alface Roxa', type: 'Folha' },
+  { name: 'Couve Manteiga', type: 'Folha' },
+  { name: 'Couve-flor', type: 'Verdura' },
+  { name: 'Brócolis', type: 'Verdura' },
+  { name: 'Repolho Verde', type: 'Folha' },
+  { name: 'Repolho Roxo', type: 'Folha' },
+  { name: 'Rúcula', type: 'Folha' },
+  { name: 'Agrião', type: 'Folha' },
+  { name: 'Espinafre', type: 'Folha' },
+  { name: 'Acelga', type: 'Folha' },
+  { name: 'Chicória', type: 'Folha' },
+  { name: 'Almeirão', type: 'Folha' },
+  { name: 'Cheiro-verde', type: 'Folha' },
+  { name: 'Coentro', type: 'Folha' },
+  { name: 'Salsa', type: 'Folha' },
+  { name: 'Cebolinha', type: 'Folha' },
+  { name: 'Hortelã', type: 'Folha' },
+  { name: 'Manjericão', type: 'Folha' },
+  { name: 'Ovos Brancos', type: 'Granja' },
+  { name: 'Ovos Vermelhos', type: 'Granja' },
+];
+
+function normalizeSearch(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function renderHortifrutiSuggestions(query) {
+  if (!els.hfSuggestions) return;
+  const q = normalizeSearch(query);
+  if (!q) {
+    els.hfSuggestions.classList.add('hidden');
+    els.hfSuggestions.innerHTML = '';
+    return;
+  }
+
+  const matches = HORTIFRUTI_CATALOG.filter(
+    (item) => normalizeSearch(item.name).includes(q) || normalizeSearch(item.type).includes(q)
+  ).slice(0, 10);
+
+  if (matches.length === 0) {
+    els.hfSuggestions.classList.add('hidden');
+    els.hfSuggestions.innerHTML = '';
+    return;
+  }
+
+  els.hfSuggestions.innerHTML = matches
+    .map(
+      (item) => `
+      <button type="button" class="hf-suggestion-item" data-hf-pick="${escapeHtml(item.name)}">
+        <span>${escapeHtml(item.name)}</span>
+        <span class="hf-suggestion-type">${escapeHtml(item.type)}</span>
+      </button>`
+    )
+    .join('');
+  els.hfSuggestions.classList.remove('hidden');
+}
+
+  els.hfItemInput?.addEventListener('input', () => {
+    renderHortifrutiSuggestions(els.hfItemInput.value);
+    updateHortifrutiStockInfo(els.hfItemInput.value);
+  });
+
+  els.hfSuggestions?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hf-pick]');
+    if (!btn || !els.hfItemInput) return;
+    els.hfItemInput.value = btn.dataset.hfPick;
+    renderHortifrutiSuggestions('');
+    updateHortifrutiStockInfo(els.hfItemInput.value);
+    els.hfQtyInput?.focus();
+  });
+
+  document.getElementById('btn-hf-add')?.addEventListener('click', () => {
+    renderHortifrutiSuggestions('');
+    registerHortifruti(false);
+  });
+
+  document.getElementById('btn-hf-set')?.addEventListener('click', () => {
+    renderHortifrutiSuggestions('');
+    registerHortifruti(true);
+  });
 
   els.hfItemInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      renderHortifrutiSuggestions('');
       registerHortifruti();
     }
-  });
-
-  document.getElementById('hf-quick-items')?.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-hf-item]');
-    if (!chip || !els.hfItemInput) return;
-    els.hfItemInput.value = chip.dataset.hfItem;
-    els.hfQtyInput?.focus();
   });
 
   document.getElementById('hf-qty-presets')?.addEventListener('click', (e) => {
@@ -952,18 +1201,29 @@ function registerHortifruti() {
     }
     const curr = state.counts[last.code];
     if (curr) {
-      curr.qty = Math.max(0, curr.qty - last.qtyAdded);
-      if (last.fardosAdded) {
-        curr.fardos = Math.max(0, (curr.fardos || 0) - last.fardosAdded);
+      const wasExit = last.movement === 'saida';
+      curr.qty = wasExit
+        ? Math.round((curr.qty + last.qtyAdded) * 1000) / 1000
+        : Math.max(0, Math.round((curr.qty - last.qtyAdded) * 1000) / 1000);
+      if (wasExit) {
+        curr.exits = Math.max(0, (curr.exits || 0) - last.qtyAdded);
+      } else {
+        curr.entries = Math.max(0, (curr.entries || 0) - last.qtyAdded);
       }
-      if (curr.qty === 0 && !state.catalog[last.code]) {
+      if (last.fardosAdded) {
+        curr.fardos = wasExit
+          ? (curr.fardos || 0) + last.fardosAdded
+          : Math.max(0, (curr.fardos || 0) - last.fardosAdded);
+      }
+      if (curr.qty === 0 && !curr.entries && !curr.exits && !state.catalog[last.code]) {
         delete state.counts[last.code];
       }
     }
     saveCounts(state.counts);
     saveHistory(state.history);
     renderAll();
-    showToast(`Desfeito: ${last.code} (-${last.qtyAdded})`);
+    renderHortifrutiRecent();
+    showToast(`Desfeito: ${last.code} (${last.movement === 'saida' ? '+' : '-'}${last.qtyAdded})`);
   });
 
   // Ajuste manual (+/-) na aba Auditoria

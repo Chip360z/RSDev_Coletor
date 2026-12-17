@@ -77,6 +77,7 @@ export function parseCatalogText(text) {
       location: cols[4] || '',
       company: cols[5] || '',
       photo: cols[6] || '',
+      unitsPerFardo: Number.isFinite(Number(cols[7])) && Number(cols[7]) > 0 ? Number(cols[7]) : 0,
     };
   }
   return catalog;
@@ -116,6 +117,8 @@ export function buildAuditRows(catalog = {}, counts = {}) {
       location: cnt?.location || cat?.location || '',
       expected,
       counted,
+      entries: cnt?.entries || 0,
+      exits: cnt?.exits || 0,
       fardos: cnt?.fardos || 0,
       diff,
       status,
@@ -127,7 +130,7 @@ export function buildAuditRows(catalog = {}, counts = {}) {
 }
 
 export function exportAuditCsv(rows = [], delimiter = ';') {
-  const header = ['codigo', 'sku', 'descricao', 'localizacao', 'esperado', 'contado', 'fardos', 'diferenca', 'status'].join(delimiter);
+  const header = ['codigo', 'sku', 'descricao', 'localizacao', 'esperado', 'contado', 'entradas', 'saidas', 'fardos', 'diferenca', 'status'].join(delimiter);
   const body = (rows || []).map((r) =>
     [
       r.code,
@@ -136,6 +139,8 @@ export function exportAuditCsv(rows = [], delimiter = ';') {
       r.location,
       r.expected,
       r.counted,
+      r.entries || 0,
+      r.exits || 0,
       r.fardos || 0,
       r.diff,
       r.status,
