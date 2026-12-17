@@ -902,12 +902,24 @@
         if (!remote?.version) return;
 
         if (compareVersions(remote.version, lastTrackedVer) > 0) {
+          const updatePromise = fetch('/api/desktop/self-update', { method: 'POST' })
+            .then((r) => r.json())
+            .catch(() => ({ updated: false }));
           await runDesktopModalUpdateProgress(remote.version);
+          const applyRes = await updatePromise;
           localStorage.setItem('rsdev_desktop_last_ver', remote.version);
           document.getElementById('desktop-version').textContent = `v${remote.version}`;
           if (remote.apkUrl) {
             btnApk.href = remote.apkUrl;
             btnApk.style.display = 'inline-block';
+          }
+          if (applyRes?.updated) {
+            localStorage.setItem('rsdev_just_updated_info', JSON.stringify({
+              version: remote.version,
+              notes: remote.notes || 'Melhorias e correções no sistema.',
+            }));
+            location.reload();
+            return;
           }
           notifyDesktopSystem(
             `RSDev • Atualizado para v${remote.version}`,
@@ -1280,6 +1292,24 @@
       }
     });
 
+    try {
+      const justUpdatedRaw = localStorage.getItem('rsdev_just_updated_info');
+      if (justUpdatedRaw) {
+        localStorage.removeItem('rsdev_just_updated_info');
+        const info = JSON.parse(justUpdatedRaw);
+        if (info?.version) {
+          notifyDesktopSystem(
+            `RSDev • Atualizado para v${info.version}`,
+            info.notes || 'Nova versão do sistema aplicada.',
+            `O sistema foi atualizado automaticamente para a versão <strong>v${info.version}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${info.notes || 'Melhorias e correções no sistema.'}`,
+            info.version
+          );
+        }
+      }
+    } catch {
+      // ignora
+    }
+
     loadData().then(() => checkDesktopUpdate());
 
     function updateDbFieldsVisibility() {
@@ -1368,6 +1398,17 @@
         loadData();
         const opTxt = info.operador?.nome ? ` por ${info.operador.nome}` : '';
         showDesktopToast(`Sincronizado pelo celular${opTxt}: ${info.totalItens || 0} itens`);
+      });
+      evtSource.addEventListener('system-updated', (e) => {
+        const info = JSON.parse(e.data || '{}');
+        if (info?.version) {
+          localStorage.setItem('rsdev_desktop_last_ver', info.version);
+          localStorage.setItem('rsdev_just_updated_info', JSON.stringify({
+            version: info.version,
+            notes: info.notes || 'Melhorias e correções no sistema.',
+          }));
+          location.reload();
+        }
       });
     } catch {
       // Fallback para polling de 5s

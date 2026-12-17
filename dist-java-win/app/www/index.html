@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/rsdev-logo.svg" />
+  <title>RSDev • Auditoria de Estoque</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="phone-notch" aria-hidden="true">
+      <span class="notch-speaker"></span>
+      <span class="notch-cam"></span>
+    </div>
+    <!-- Cabeçalho -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand-wrap">
+          <img src="assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
+          <div class="brand-text">
+            <h1><span class="brand-rsdev">RSDev</span></h1>
+            <span class="subtitle" id="session-label">Auditoria de Estoque</span>
+          </div>
+        </div>
+        <div class="header-badges">
+          <button type="button" id="app-version" class="badge badge-version" title="Verificar atualizações">v1.0.0</button>
+          <span id="status-badge" class="badge badge-offline">Offline</span>
+          <button type="button" id="btn-mobile-logout" class="badge badge-version hidden" title="Sair">Sair</button>
+        </div>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-item">
+          <span class="stat-value" id="stat-total-bips">0</span>
+          <span class="stat-label">Bipados</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value" id="stat-unique">0</span>
+          <span class="stat-label">SKUs</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value stat-warn" id="stat-divergent">0</span>
+          <span class="stat-label">Divergências</span>
+        </div>
+      </div>
+      <div id="realtime-bar" class="realtime-bar hidden">
+        <div id="realtime-bar-fill" class="realtime-bar-fill"></div>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="app-main">
+      <!-- ABA 1: BIPAR -->
+      <section id="tab-scan" class="tab-panel active">
+        <div class="card scan-card">
+          <div class="movement-bar" role="group" aria-label="Tipo de movimentação">
+            <button type="button" class="movement-btn active" data-movement="entrada">➕ Entrada</button>
+            <button type="button" class="movement-btn" data-movement="saida">➖ Saída</button>
+          </div>
+          <div class="scan-row">
+            <label for="location-input" class="field-label">Localização / Rua (opcional)</label>
+            <input type="text" id="location-input" class="input" placeholder="Ex: A-01-03" autocomplete="off" />
+          </div>
+
+          <div class="scan-row">
+            <label for="barcode-input" class="field-label">Código de Barras ou QR Code da Mercadoria</label>
+            <div class="input-group">
+              <input
+                type="text"
+                id="barcode-input"
+                class="input input-lg"
+                placeholder="Bipe código de barras, QR Code ou digite..."
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                inputmode="text"
+                autofocus
+              />
+              <button type="button" id="btn-add-manual" class="btn btn-primary" title="Registrar código">OK</button>
+            </div>
+          </div>
+
+          <!-- Modo de Coleta: Manual (1 un.), Qtd. Manual ou Caixa / Fardo -->
+          <div class="fardo-box">
+            <div class="fardo-header">
+              <span class="field-label">Modo de coleta</span>
+              <span class="fardo-total" id="fardo-total-label">Total: <strong>1</strong> un.</span>
+            </div>
+
+            <div class="scan-mode-bar" role="group" aria-label="Modo de coleta">
+              <button type="button" class="scan-mode-btn active" data-collect-mode="single">Manual (1 un.)</button>
+              <button type="button" class="scan-mode-btn" data-collect-mode="manual">Qtd. Manual</button>
+              <button type="button" class="scan-mode-btn" data-collect-mode="box">Caixa / Fardo</button>
+            </div>
+
+            <input type="checkbox" id="chk-fardo-mode" hidden />
+
+            <div id="fardo-fields" class="fardo-fields hidden">
+              <div class="fardo-input-col">
+                <label for="fardo-qty" class="field-label">Qtd. Caixas</label>
+                <input type="number" id="fardo-qty" class="input input-sm" value="1" min="1" step="1" />
+              </div>
+              <span class="fardo-times">×</span>
+              <div class="fardo-input-col">
+                <label for="fardo-units" class="field-label">Un. na Caixa</label>
+                <input type="number" id="fardo-units" class="input input-sm" value="12" min="1" step="1" />
+              </div>
+            </div>
+            <div id="fardo-presets" class="fardo-presets hidden">
+              <button type="button" class="chip" data-fardo-units="6">Cx 6</button>
+              <button type="button" class="chip" data-fardo-units="10">Cx 10</button>
+              <button type="button" class="chip" data-fardo-units="12">Cx 12</button>
+              <button type="button" class="chip" data-fardo-units="24">Cx 24</button>
+              <button type="button" class="chip" data-fardo-units="30">Cx 30</button>
+              <button type="button" class="chip" data-fardo-units="48">Cx 48</button>
+            </div>
+          </div>
+
+          <div class="scan-controls">
+            <div class="qty-control hidden" id="unit-qty-control">
+              <span class="field-label">Qtd avulsa:</span>
+              <div class="qty-stepper">
+                <button type="button" id="btn-qty-minus" class="btn btn-secondary btn-sm">-</button>
+                <input type="number" id="qty-step" class="input input-qty" value="1" min="1" step="1" />
+                <button type="button" id="btn-qty-plus" class="btn btn-secondary btn-sm">+</button>
+              </div>
+            </div>
+            <label class="toggle-label">
+              <input type="checkbox" id="chk-auto-focus" checked />
+              <span>Manter foco (leitor)</span>
+            </label>
+          </div>
+
+          <div class="scan-mode-bar" role="group" aria-label="Tipo de leitura">
+            <button type="button" class="scan-mode-btn active" data-scan-mode="all">Barras + QR</button>
+            <button type="button" class="scan-mode-btn" data-scan-mode="barcode">Código de Barras</button>
+            <button type="button" class="scan-mode-btn" data-scan-mode="qr">QR Code</button>
+          </div>
+
+          <button type="button" id="btn-camera-scan" class="btn btn-accent btn-block btn-camera">
+            <span class="icon">📷</span> <span id="btn-camera-label">Ler Barras / QR Code</span>
+          </button>
+        </div>
+
+        <!-- Último item bipado -->
+        <div id="last-scan-box" class="card last-scan hidden">
+          <div class="last-scan-header">
+            <span class="tag" id="last-scan-status">OK</span>
+            <span class="last-scan-time" id="last-scan-time"></span>
+          </div>
+          <div class="last-scan-body">
+            <div class="product-photo-lg" id="last-scan-photo-wrap">
+              <img id="last-scan-photo" alt="Foto do produto" class="hidden" />
+              <span class="photo-placeholder" id="last-scan-photo-empty">📦</span>
+            </div>
+            <div class="last-scan-details">
+              <div class="last-scan-company hidden" id="last-scan-company"></div>
+              <div class="last-scan-desc" id="last-scan-desc"></div>
+              <div class="last-scan-code" id="last-scan-code"></div>
+              <div class="last-scan-meta" id="last-scan-meta"></div>
+              <div class="last-scan-counts" id="last-scan-counts"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Histórico recente -->
+        <div class="section-header">
+          <h2>Últimas Bipagens</h2>
+          <button type="button" id="btn-undo-last" class="btn btn-ghost btn-sm">Desfazer última</button>
+        </div>
+        <div id="recent-list" class="item-list">
+          <div class="empty-state">Nenhuma bipagem registrada ainda.</div>
+        </div>
+      </section>
+
+      <!-- ABA 2: HORTIFRÚTI -->
+      <section id="tab-hortifruti" class="tab-panel">
+        <div class="card">
+          <h2>Coleta de Hortifrúti</h2>
+          <p class="help-text">Digite o nome da fruta/legume, PLU ou bipe o código de balança.</p>
+
+          <div class="scan-row mt-sm">
+            <label for="hf-item-input" class="field-label">Produto / Código PLU ou Balança</label>
+            <div class="input-group">
+              <input type="text" id="hf-item-input" class="input" placeholder="Digite a fruta ou legume (ex: Tomate, Banana)..." autocomplete="off" />
+              <button type="button" id="btn-hf-camera" class="btn btn-secondary" title="Ler código com câmera">📷</button>
+            </div>
+            <div id="hf-suggestions" class="hf-suggestions hidden"></div>
+            <div id="hf-stock-info" class="wifi-connected-info hidden"></div>
+          </div>
+
+          <div class="hf-form-row">
+            <div class="hf-col">
+              <label for="hf-qty-input" class="field-label">Peso / Quantidade</label>
+              <input type="number" id="hf-qty-input" class="input" value="1" min="0.001" step="0.001" inputmode="decimal" />
+            </div>
+            <div class="hf-col-unit">
+              <label for="hf-unit-select" class="field-label">Unidade</label>
+              <select id="hf-unit-select" class="input">
+                <option value="kg">Kg (Peso)</option>
+                <option value="g">Gramas (g)</option>
+                <option value="cx">Caixa (Cx)</option>
+                <option value="un">Unidade (Un)</option>
+                <option value="maço">Maço / Folha</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="hf-presets" id="hf-qty-presets">
+            <button type="button" class="chip" data-hf-add="0.1">+0.1</button>
+            <button type="button" class="chip" data-hf-add="0.25">+0.25</button>
+            <button type="button" class="chip" data-hf-add="0.5">+0.5</button>
+            <button type="button" class="chip" data-hf-add="1">+1</button>
+            <button type="button" class="chip" data-hf-add="5">+5</button>
+          </div>
+
+          <div class="scan-row mt-sm">
+            <label for="hf-location-input" class="field-label">Bancada / Setor (opcional)</label>
+            <input type="text" id="hf-location-input" class="input" placeholder="Ex: Banca 02 / Câmara Fria" autocomplete="off" />
+          </div>
+
+          <div class="btn-grid mt-sm">
+            <button type="button" id="btn-hf-add" class="btn btn-accent">
+              ➕ Somar Peso
+            </button>
+            <button type="button" id="btn-hf-set" class="btn btn-primary">
+              ⚖️ Atualizar Estoque
+            </button>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>Estoque Hortifrúti (Auditoria)</h2>
+        </div>
+        <div id="hf-recent-list" class="item-list">
+          <div class="empty-state">Nenhum item de hortifrúti no estoque ainda.</div>
+        </div>
+      </section>
+
+      <!-- ABA 3: AUDITORIA -->
+      <section id="tab-audit" class="tab-panel">
+        <div class="card filter-card">
+          <input type="search" id="audit-search" class="input" placeholder="Buscar por código, SKU ou descrição..." />
+          <div class="filter-pills">
+            <button type="button" class="pill active" data-filter="all">Todos</button>
+            <button type="button" class="pill" data-filter="Seco">📦 Seco</button>
+            <button type="button" class="pill" data-filter="Hortifrúti">🥬 Hortifrúti</button>
+            <button type="button" class="pill" data-filter="divergent">Divergentes</button>
+            <button type="button" class="pill" data-filter="missing">Faltando</button>
+            <button type="button" class="pill" data-filter="excess">Sobrando</button>
+            <button type="button" class="pill" data-filter="uncataloged">Não cadastrados</button>
+          </div>
+        </div>
+        <div id="audit-list" class="item-list">
+          <div class="empty-state">Sem itens para exibir.</div>
+        </div>
+      </section>
+
+      <!-- ABA 3: CARGA -->
+      <section id="tab-catalog" class="tab-panel">
+        <div class="card">
+          <h2>Importar Base de Estoque</h2>
+          <p class="help-text">
+            Importe um arquivo <strong>CSV</strong> ou <strong>TXT</strong> (separado por <code>;</code> ou <code>,</code>) com as colunas:
+            <code>codigo;sku;descricao;esperado;localizacao;empresa;foto</code>.
+          </p>
+          <label class="btn btn-primary btn-block file-btn">
+            Selecionar Arquivo CSV / TXT
+            <input type="file" id="file-import" accept=".csv,.txt,text/csv,text/plain" hidden />
+          </label>
+          <button type="button" id="btn-load-sample" class="btn btn-secondary btn-block mt-sm">
+            Carregar Base de Exemplo (Teste)
+          </button>
+        </div>
+
+        <div class="card">
+          <h2>Resumo da Sessão</h2>
+          <ul class="summary-list">
+            <li><span>Itens na base (carga):</span> <strong id="catalog-count">0</strong></li>
+            <li><span>Itens contados:</span> <strong id="counted-count">0</strong></li>
+            <li><span>Total de unidades bipadas:</span> <strong id="units-count">0</strong></li>
+          </ul>
+          <div class="danger-zone">
+            <button type="button" id="btn-clear-counts" class="btn btn-warning btn-block">Zerar Apenas Contagem</button>
+            <button type="button" id="btn-clear-all" class="btn btn-danger btn-block mt-sm">Limpar Tudo (Carga + Contagem)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: SINCRONIZAR / EXPORTAR -->
+      <section id="tab-sync" class="tab-panel">
+        <div class="card">
+          <h2>Exportar Auditoria</h2>
+          <p class="help-text">Gere o arquivo com todos os itens conferidos e divergências para importar no sistema.</p>
+          <div class="btn-grid">
+            <button type="button" id="btn-export-csv" class="btn btn-primary">Exportar CSV</button>
+            <button type="button" id="btn-export-txt" class="btn btn-secondary">Exportar TXT</button>
+            <button type="button" id="btn-export-json" class="btn btn-secondary">Exportar JSON</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Sincronizar via Wi-Fi</h2>
+          <p class="help-text">Procura automaticamente o servidor na rede Wi-Fi em que o celular está conectado.</p>
+
+          <button type="button" id="btn-wifi-scan" class="btn btn-primary btn-block">
+            🔍 Procurar Servidor na Rede Wi-Fi
+          </button>
+
+          <div class="input-group mt-sm">
+            <input type="text" id="wifi-manual-url" class="input" placeholder="Ou digite o IP do PC (ex: 192.168.1.10)" autocomplete="off" />
+            <button type="button" id="btn-wifi-connect" class="btn btn-secondary">Conectar</button>
+          </div>
+
+          <div id="wifi-connected-info" class="wifi-connected-info hidden"></div>
+          <div id="wifi-found-list" class="item-list mt-sm hidden"></div>
+
+          <div class="btn-grid mt-sm">
+            <button type="button" id="btn-sync-pull" class="btn btn-accent">Baixar Carga</button>
+            <button type="button" id="btn-sync-push" class="btn btn-primary">Enviar Auditoria</button>
+          </div>
+          <div id="sync-log" class="sync-log hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>Operador do Coletor</h2>
+          <p class="help-text" id="operator-status-text">Nenhum operador selecionado.</p>
+          <div class="scan-row">
+            <select id="operator-select" class="input">
+              <option value="">-- Selecione o funcionário --</option>
+            </select>
+          </div>
+          <button type="button" id="btn-sync-operators" class="btn btn-secondary btn-block mt-sm">
+            👥 Carregar Funcionários do Desktop
+          </button>
+        </div>
+
+        <div class="card">
+          <h2>🧪 Modo Teste</h2>
+          <p class="help-text">Simule bipagens de produtos Secos e Hortifrúti para testar auditoria e sincronização.</p>
+          <div class="btn-grid">
+            <button type="button" id="btn-mobile-test-sim" class="btn btn-primary">Simular Coleta</button>
+            <button type="button" id="btn-mobile-test-clear" class="btn btn-secondary">Limpar Teste</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Atualização do Aplicativo</h2>
+          <p class="help-text" id="update-status-text">
+            Versão instalada: <strong id="update-current-version">v1.0.0</strong>
+          </p>
+          <div class="btn-grid">
+            <button type="button" id="btn-check-update" class="btn btn-secondary">Verificar Atualização</button>
+            <a id="btn-download-apk" class="btn btn-accent hidden" href="#" target="_blank" rel="noopener noreferrer">Baixar APK Novo</a>
+          </div>
+          <div class="security-seals" aria-label="Selos de segurança RSDev">
+            <div class="seal-badge">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.5 12 22.8C16.6 21.5 20 16.8 20 11.5V5.5L12 2Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="1.8"/><path d="M9 12.2L11 14.2L15.5 9.7" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <strong>100% SEGURO</strong>
+              <span>Protegido</span>
+            </div>
+            <div class="seal-badge seal-cyan">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="#38bdf8" stroke-width="1.6"/></svg>
+              <strong>24H ATIVO</strong>
+              <span>Monitorado</span>
+            </div>
+            <div class="seal-badge seal-blue">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6" stroke-width="1.8"/><path d="M16 9A5 5 0 0 0 7.5 10.5M8 15A5 5 0 0 0 16.5 13.5" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <strong>ATUALIZADO</strong>
+              <span>Sempre Atual</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navegação Inferior -->
+    <nav class="bottom-nav">
+      <button type="button" class="nav-btn active" data-tab="tab-scan">
+        <span class="nav-icon">📦</span>
+        <span>Bipar</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-hortifruti">
+        <span class="nav-icon">🥬</span>
+        <span>Hortifrúti</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-audit">
+        <span class="nav-icon">📋</span>
+        <span>Auditoria</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-catalog">
+        <span class="nav-icon">📥</span>
+        <span>Carga</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tab-sync">
+        <span class="nav-icon">🔄</span>
+        <span>Sincronizar</span>
+      </button>
+    </nav>
+
+    <!-- Tela de Login -->
+    <div id="login-screen" class="login-screen">
+      <div class="card login-card">
+        <div class="login-brand">
+          <img src="assets/rsdev-logo.svg" alt="RSDev" class="login-logo" />
+          <h2>RSDev • Acesso <span id="login-app-version" class="badge badge-version">v1.0.22</span></h2>
+          <p class="help-text" style="white-space: nowrap; font-size: 0.78rem;">Entre ou cadastre seu acesso ao coletor.</p>
+        </div>
+        <div id="mobile-auth-tabs" class="movement-bar" role="group" aria-label="Acesso">
+          <button type="button" class="scan-mode-btn active" data-mobile-auth="login">Entrar</button>
+          <button type="button" class="scan-mode-btn" data-mobile-auth="register">Cadastrar</button>
+        </div>
+        <form id="mobile-login-form">
+          <div class="scan-row">
+            <label for="login-user" class="field-label">Usuário, CPF ou Matrícula</label>
+            <input type="text" id="login-user" class="input" placeholder="Ex: admin, CPF ou 001" autocomplete="username" required />
+          </div>
+          <div class="scan-row">
+            <label for="login-pin" class="field-label">Senha / PIN</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="login-pin" class="input" placeholder="Senha oculta" autocomplete="current-password" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="login-pin" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-accent btn-block mt-sm">Entrar no Sistema</button>
+          <button type="button" id="btn-open-recovery" class="btn btn-ghost btn-block btn-sm mt-sm">Esqueci minha senha / Recuperar</button>
+        </form>
+        <form id="mobile-register-form" class="hidden">
+          <div class="scan-row">
+            <label for="reg-name" class="field-label">Nome completo</label>
+            <input type="text" id="reg-name" class="input" placeholder="Ex: João Silva" required />
+          </div>
+          <div class="scan-row">
+            <label for="reg-doc" class="field-label">CPF ou Matrícula</label>
+            <input type="text" id="reg-doc" class="input" placeholder="CPF (11 dígitos) ou Matrícula" required />
+          </div>
+          <div class="scan-row">
+            <label for="reg-pin" class="field-label">Senha / PIN</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="reg-pin" class="input" placeholder="Crie uma senha" autocomplete="new-password" required />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-pin" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+            <div class="pw-meter">
+              <div class="pw-track"><div id="mobile-pw-fill" class="pw-fill"></div></div>
+              <span id="mobile-pw-label" class="pw-label">Força da senha: -</span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block mt-sm">Criar Cadastro</button>
+        </form>
+        <div id="mobile-recovery-form" class="hidden">
+          <div id="rec-step-doc">
+            <div class="scan-row">
+              <label for="rec-doc" class="field-label">Recuperação de Senha • CPF ou Matrícula</label>
+              <input type="text" id="rec-doc" class="input" placeholder="Digite seu CPF ou Matrícula" autocomplete="off" />
+            </div>
+            <button type="button" id="btn-rec-check" class="btn btn-primary btn-block mt-sm">Verificar Cadastro</button>
+          </div>
+          <div id="rec-step-reset" class="hidden">
+            <p id="rec-emp-label" class="help-text" style="color:#34d399; font-weight:600;"></p>
+            <div class="scan-row">
+              <label for="rec-new-pin" class="field-label">Nova Senha / PIN</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="rec-new-pin" class="input" placeholder="Digite a nova senha" autocomplete="new-password" />
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="rec-new-pin" title="Mostrar/ocultar senha">👁️</button>
+              </div>
+              <div class="pw-meter">
+                <div class="pw-track"><div id="rec-pw-fill" class="pw-fill"></div></div>
+                <span id="rec-pw-label" class="pw-label">Força da senha: -</span>
+              </div>
+            </div>
+            <button type="button" id="btn-rec-save" class="btn btn-accent btn-block mt-sm">Alterar Senha</button>
+          </div>
+          <button type="button" id="btn-rec-back" class="btn btn-ghost btn-block btn-sm mt-sm">Voltar ao Login</button>
+        </div>
+        <p id="login-error" class="help-text text-center hidden" style="color: #f87171; margin-top: 8px;"></p>
+        <div class="security-seals" aria-label="Selos de segurança RSDev">
+          <div class="seal-badge">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.5 12 22.8C16.6 21.5 20 16.8 20 11.5V5.5L12 2Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="1.8"/><path d="M9 12.2L11 14.2L15.5 9.7" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>100% SEGURO</strong>
+            <span>Protegido</span>
+          </div>
+          <div class="seal-badge seal-cyan">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="#38bdf8" stroke-width="1.6"/></svg>
+            <strong>24H ATIVO</strong>
+            <span>Monitorado</span>
+          </div>
+          <div class="seal-badge seal-blue">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6" stroke-width="1.8"/><path d="M16 9A5 5 0 0 0 7.5 10.5M8 15A5 5 0 0 0 16.5 13.5" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <strong>ATUALIZADO</strong>
+            <span>Sempre Atual</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay para câmera Web (fallback quando não estiver no APK ML Kit) -->
+    <div id="camera-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Scanner (Barras / QR Code)</h3>
+          <button type="button" id="btn-close-camera" class="btn btn-ghost btn-sm">Fechar</button>
+        </div>
+        <div class="scan-mode-bar modal-scan-mode" role="group" aria-label="Modo do leitor">
+          <button type="button" class="scan-mode-btn active" data-scan-mode="all">Barras + QR</button>
+          <button type="button" class="scan-mode-btn" data-scan-mode="barcode">Código de Barras</button>
+          <button type="button" class="scan-mode-btn" data-scan-mode="qr">QR Code</button>
+        </div>
+        <div class="video-wrapper">
+          <video id="camera-video" playsinline autoplay muted></video>
+          <div id="scan-guide" class="scan-guide" data-mode="all">
+            <span class="scan-laser"></span>
+          </div>
+        </div>
+        <p id="camera-status" class="help-text text-center">Aponte a câmera para o código de barras ou QR Code</p>
+      </div>
+    </div>
+
+    <!-- Toast de feedback -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Modal de atualização disponível -->
+    <div id="update-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Nova Atualização Disponível</h3>
+          <button type="button" id="btn-close-update" class="btn btn-ghost btn-sm">Depois</button>
+        </div>
+        <p class="help-text" id="update-modal-info"></p>
+        <div id="update-progress-wrap" class="progress-wrap hidden">
+          <div class="progress-track">
+            <div id="update-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="update-progress-text" class="progress-label">Preparando atualização... 0%</div>
+        </div>
+        <div class="btn-grid mt-sm">
+          <button type="button" id="btn-modal-download" class="btn btn-accent">Atualizar Agora</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de confirmação pós-atualização da empresa -->
+    <div id="updated-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="brand-wrap">
+            <img src="assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
+            <h3>RSDev • Sistema Atualizado</h3>
+          </div>
+          <button type="button" id="btn-close-updated" class="btn btn-ghost btn-sm">OK</button>
+        </div>
+        <p class="help-text" id="updated-modal-info"></p>
+        <div class="btn-grid mt-sm">
+          <button type="button" id="btn-confirm-updated" class="btn btn-primary">Continuar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

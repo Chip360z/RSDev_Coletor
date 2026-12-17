@@ -1,6 +1,6 @@
 {
   "name": "coletorpro-mobile",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "description": "ColetorPro Mobile - Sistema de bipagem de estoque para auditoria (Capacitor APK)",
   "private": true,
   "scripts": {
@@ -12,6 +12,7 @@
     "apk": "node scripts/build-apk.mjs",
     "apk:debug": "cd android && ./gradlew assembleDebug",
     "windows:exe": "node scripts/build-windows-exe.mjs",
+    "windows:java-exe": "node scripts/build-java-exe.mjs",
     "github:push": "node scripts/github-push.mjs",
     "publish": "node scripts/github-push.mjs"
   },

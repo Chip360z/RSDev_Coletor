@@ -219,6 +219,39 @@ $fs.Dispose()
   );
   copyFileSafe(setupIcoPath, stageIcoPath);
 
+  const appLauncherCs = `using System;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Forms;
+
+namespace RSDevAppLauncher {
+  static class Program {
+    [STAThread]
+    static void Main(string[] args) {
+      string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+      string extraArgs = args != null && args.Length > 0 ? " " + string.Join(" ", args) : "";
+      var psi = new ProcessStartInfo("node", "scripts\\\\desktop-server.mjs" + extraArgs) {
+        WorkingDirectory = baseDir,
+        CreateNoWindow = true,
+        UseShellExecute = false
+      };
+      try {
+        Process.Start(psi);
+      } catch {
+        MessageBox.Show("Node.js nao encontrado. Instale o Node.js LTS em https://nodejs.org", "RSDev • Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+      }
+    }
+  }
+}
+`;
+  const appLauncherCsPath = path.join(distDir, 'app-launcher.cs');
+  const appLauncherExePath = path.join(appStageDir, 'RSDev-ColetorPro-Desktop.exe');
+  fs.writeFileSync(appLauncherCsPath, appLauncherCs, 'utf8');
+  execSync(
+    `"${cscExe}" /nologo /target:winexe /win32icon:"${setupIcoPath}" /out:"${appLauncherExePath}" /r:System.Windows.Forms.dll "${appLauncherCsPath}"`,
+    { stdio: 'inherit' }
+  );
+
   const zipPath = path.join(distDir, 'payload.zip');
   console.log('Empacotando arquivos do sistema...');
   execSync(
@@ -395,9 +428,9 @@ namespace RSDevSetup {
       } else if (step == 3) {
         if (chkLaunchAfter.Checked) {
           string targetDir = txtDir.Text.Trim();
-          string batPath = Path.Combine(targetDir, "Iniciar-RSDev-Desktop.bat");
-          if (File.Exists(batPath)) {
-            Process.Start(new ProcessStartInfo(batPath) { WorkingDirectory = targetDir });
+          string exePath = Path.Combine(targetDir, "RSDev-ColetorPro-Desktop.exe");
+          if (File.Exists(exePath)) {
+            Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = targetDir });
           }
         }
         this.Close();
@@ -437,7 +470,7 @@ namespace RSDevSetup {
           progressBar.Value = 95;
           Application.DoEvents();
 
-          string batPath = Path.Combine(targetDir, "Iniciar-RSDev-Desktop.bat");
+          string exePath = Path.Combine(targetDir, "RSDev-ColetorPro-Desktop.exe");
           string icoPath = Path.Combine(targetDir, "rsdev-icon.ico");
           string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
           if (string.IsNullOrEmpty(desktopPath) || !Directory.Exists(desktopPath)) {
@@ -445,7 +478,11 @@ namespace RSDevSetup {
           }
           Directory.CreateDirectory(desktopPath);
           string lnkPath = Path.Combine(desktopPath, "RSDev ColetorPro Desktop.lnk");
-          string psCmd = "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('" + lnkPath.Replace("'", "''") + "'); $s.TargetPath = '" + batPath.Replace("'", "''") + "'; $s.WorkingDirectory = '" + targetDir.Replace("'", "''") + "'; $s.IconLocation = '" + icoPath.Replace("'", "''") + ",0'; $s.Description = 'RSDev ColetorPro Desktop'; $s.Save()";
+          string startupPath = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+          string startupLnkPath = Path.Combine(startupPath, "RSDev ColetorPro Desktop (Segundo Plano).lnk");
+          string psCmd = "$ws = New-Object -ComObject WScript.Shell; " +
+            "$s = $ws.CreateShortcut('" + lnkPath.Replace("'", "''") + "'); $s.TargetPath = '" + exePath.Replace("'", "''") + "'; $s.WorkingDirectory = '" + targetDir.Replace("'", "''") + "'; $s.IconLocation = '" + icoPath.Replace("'", "''") + ",0'; $s.Description = 'RSDev ColetorPro Desktop'; $s.Save(); " +
+            "$st = $ws.CreateShortcut('" + startupLnkPath.Replace("'", "''") + "'); $st.TargetPath = '" + exePath.Replace("'", "''") + "'; $st.Arguments = '--background'; $st.WorkingDirectory = '" + targetDir.Replace("'", "''") + "'; $st.IconLocation = '" + icoPath.Replace("'", "''") + ",0'; $st.Description = 'RSDev ColetorPro Desktop (Segundo Plano)'; $st.Save()";
           Process.Start(new ProcessStartInfo("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"" + psCmd + "\\"") {
             CreateNoWindow = true,
             UseShellExecute = false

@@ -47,6 +47,79 @@ function broadcastDesktopEvent(type, payload = {}) {
   }
 }
 
+function compareVersions(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/Chip360z/RSDev_Coletor/main';
+const SELF_UPDATE_FILES = [
+  'package.json',
+  'desktop/index.html',
+  'scripts/desktop-server.mjs',
+  'www/version.json',
+  'www/index.html',
+  'www/manifest.json',
+  'www/sw.js',
+  'www/css/styles.css',
+  'www/js/app.js',
+  'www/js/scanner.js',
+  'www/js/storage.js',
+  'www/js/updater.js',
+  'www/js/version.js',
+  'www/assets/rsdev-logo.svg',
+];
+
+let selfUpdateInFlight = false;
+
+async function checkAndApplyGitHubAutoUpdate() {
+  if (selfUpdateInFlight) return { updated: false, reason: 'in_progress' };
+  selfUpdateInFlight = true;
+  try {
+    const localInfo = readSystemVersion();
+    const res = await fetch(`${GITHUB_RAW_BASE}/www/version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return { updated: false, reason: 'remote_unavailable' };
+    const remote = await res.json();
+    if (!remote?.version || compareVersions(remote.version, localInfo.version) <= 0) {
+      return { updated: false, version: localInfo.version };
+    }
+
+    let updatedCount = 0;
+    for (const rel of SELF_UPDATE_FILES) {
+      try {
+        const fileRes = await fetch(`${GITHUB_RAW_BASE}/${rel}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!fileRes.ok) continue;
+        const content = await fileRes.text();
+        const dest = path.resolve(rel);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, content, 'utf8');
+        updatedCount++;
+      } catch {
+        // segue para os demais arquivos
+      }
+    }
+
+    if (updatedCount > 0) {
+      console.log(`\n[Auto-Update] Sistema atualizado automaticamente no disco para v${remote.version} (${updatedCount} arquivos).`);
+      broadcastDesktopEvent('system-updated', {
+        version: remote.version,
+        notes: remote.notes || 'Nova versão aplicada automaticamente do GitHub.',
+      });
+      return { updated: true, version: remote.version, notes: remote.notes || '', files: updatedCount };
+    }
+    return { updated: false, reason: 'no_files_updated' };
+  } catch {
+    return { updated: false, reason: 'network_error' };
+  } finally {
+    selfUpdateInFlight = false;
+  }
+}
+
 function hashSecret(secret) {
   const clean = String(secret || '');
   if (!clean) return '';
@@ -153,8 +226,20 @@ function readBody(req) {
   });
 }
 
-function openBrowser(url) {
+function openDesktopWindow(url) {
   if (process.platform === 'win32') {
+    const candidates = [
+      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    ];
+    const browserExe = candidates.find((p) => p && fs.existsSync(p));
+    if (browserExe) {
+      exec(`"${browserExe}" --app="${url}" --start-maximized`);
+      return;
+    }
     exec(`start "" "${url}"`);
   } else if (process.platform === 'darwin') {
     exec(`open "${url}"`);
@@ -181,6 +266,13 @@ const server = http.createServer(async (req, res) => {
     // Versão atual do sistema para sincronizar com o app no celular
     if (req.method === 'GET' && pathname === '/api/app/version') {
       sendJson(res, 200, readSystemVersion());
+      return;
+    }
+
+    // Baixa e aplica atualização automática do GitHub nos arquivos instalados
+    if (req.method === 'POST' && pathname === '/api/desktop/self-update') {
+      const result = await checkAndApplyGitHubAutoUpdate();
+      sendJson(res, 200, result);
       return;
     }
 
@@ -628,11 +720,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+const IS_BACKGROUND = process.argv.includes('--background') || process.env.RSDEV_BACKGROUND === '1';
+
 server.on('error', async (err) => {
   if (err && err.code === 'EADDRINUSE') {
     const localUrl = `http://127.0.0.1:${PORT}`;
-    console.log(`\nA porta ${PORT} já está em uso. Abrindo ${localUrl}...\n`);
-    openBrowser(localUrl);
+    console.log(`\nA porta ${PORT} já está em uso. Abrindo janela Desktop em ${localUrl}...\n`);
+    if (!IS_BACKGROUND) openDesktopWindow(localUrl);
     return;
   }
   console.error('Erro no servidor Desktop:', err);
@@ -645,5 +739,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`\nRSDev ColetorPro Desktop rodando em:\n  Local: ${localUrl}`);
   ips.forEach((ip) => console.log(`  Wi-Fi: http://${ip}:${PORT}`));
   console.log('\nPressione Ctrl+C para encerrar.\n');
-  openBrowser(localUrl);
+  if (!IS_BACKGROUND) openDesktopWindow(localUrl);
+  setTimeout(() => { checkAndApplyGitHubAutoUpdate(); }, 5000);
+  setInterval(() => { checkAndApplyGitHubAutoUpdate(); }, 5 * 60 * 1000);
 });
