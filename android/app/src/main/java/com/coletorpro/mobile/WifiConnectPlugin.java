@@ -17,6 +17,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.WindowManager;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -280,6 +281,25 @@ public class WifiConnectPlugin extends Plugin {
     } catch (Exception ex) {
       call.reject("Erro ao alternar para dados moveis: " + ex.getMessage());
     }
+  }
+
+  @PluginMethod
+  public void setScreenshotProtection(PluginCall call) {
+    boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+    if (getActivity() == null) {
+      call.reject("Activity indisponivel.");
+      return;
+    }
+    getActivity().runOnUiThread(() -> {
+      if (enabled) {
+        getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+      } else {
+        getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+      }
+      JSObject ret = new JSObject();
+      ret.put("protected", enabled);
+      call.resolve(ret);
+    });
   }
 
   @PluginMethod

@@ -308,9 +308,12 @@
 
         <div id="sync-tab-content" class="hidden">
         <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="help-text" style="margin:0; color:#34d399; font-weight:600;">🔓 Aba Sincronizar (Modo Dev)</span>
-            <button type="button" id="btn-sync-dev-lock" class="btn btn-ghost btn-sm">🔒 Bloquear</button>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btn-toggle-screenshot" class="btn btn-secondary btn-sm">📸 Print: Bloqueado</button>
+              <button type="button" id="btn-sync-dev-lock" class="btn btn-ghost btn-sm">🔒 Bloquear</button>
+            </div>
           </div>
         </div>
         <div class="card">

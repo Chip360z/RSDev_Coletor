@@ -308,6 +308,7 @@
         </div>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button id="btn-desktop-print-lock" class="btn btn-secondary btn-sm" type="button">📸 Print: Bloqueado</button>
         <a href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;">📱 Abrir Coletor no PC</a>
         <div id="server-info" class="server-badge">Servidor Wi-Fi ativo</div>
         <button id="btn-desktop-logout" class="btn btn-secondary btn-sm">Sair</button>
@@ -1184,6 +1185,44 @@
     }
 
     initDesktopLogin();
+
+    let desktopPrintBlocked = true;
+    const btnPrintLock = document.getElementById('btn-desktop-print-lock');
+    btnPrintLock?.addEventListener('click', () => {
+      if (!desktopPrintBlocked) {
+        desktopPrintBlocked = true;
+        btnPrintLock.textContent = '📸 Print: Bloqueado';
+        showDesktopToast('Print de tela bloqueado novamente.');
+        return;
+      }
+      const pin = prompt('Digite a senha Dev para liberar print de tela:');
+      if (pin === null) return;
+      if (pin.trim() !== 'rsdev2026') {
+        showDesktopToast('Senha Dev incorreta. Print continua bloqueado.');
+        return;
+      }
+      desktopPrintBlocked = false;
+      btnPrintLock.textContent = '📸 Print: Liberado (Dev)';
+      showDesktopToast('Print de tela liberado para o Dev!');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!desktopPrintBlocked) return;
+      if ((e.ctrlKey && e.key.toLowerCase() === 'p') || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's')) {
+        e.preventDefault();
+        showDesktopToast('Captura/impressão bloqueada. Use a senha Dev para liberar.');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (!desktopPrintBlocked) return;
+      if (e.key === 'PrintScreen') {
+        document.body.style.filter = 'blur(20px)';
+        try { navigator.clipboard?.writeText(''); } catch {}
+        setTimeout(() => { document.body.style.filter = ''; }, 1600);
+        showDesktopToast('Print de tela bloqueado! Libere com a senha Dev.');
+      }
+    });
 
     try {
       const justUpdatedRaw = localStorage.getItem('rsdev_just_updated_info');

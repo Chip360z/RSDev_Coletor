@@ -1532,9 +1532,42 @@ function renderHortifrutiSuggestions(query) {
     showToast('Aba Sincronizar bloqueada.');
   });
 
+  let mobileScreenshotBlocked = true;
+  const btnToggleScreenshot = document.getElementById('btn-toggle-screenshot');
+
+  const applyMobileScreenshotBlock = async (blocked) => {
+    mobileScreenshotBlocked = blocked;
+    if (btnToggleScreenshot) {
+      btnToggleScreenshot.textContent = blocked ? '📸 Print: Bloqueado' : '📸 Print: Liberado (Dev)';
+    }
+    const wifiPlugin = window.Capacitor?.Plugins?.WifiConnect;
+    if (wifiPlugin?.setScreenshotProtection) {
+      try {
+        await wifiPlugin.setScreenshotProtection({ enabled: blocked });
+      } catch {
+        // segue
+      }
+    }
+  };
+
+  btnToggleScreenshot?.addEventListener('click', async () => {
+    await applyMobileScreenshotBlock(!mobileScreenshotBlocked);
+    showToast(mobileScreenshotBlocked ? 'Print de tela bloqueado!' : 'Print de tela liberado para o Dev!');
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (!mobileScreenshotBlocked) return;
+    if (e.key === 'PrintScreen') {
+      document.body.style.filter = 'blur(18px)';
+      setTimeout(() => { document.body.style.filter = ''; }, 1400);
+      showToast('Print de tela bloqueado! Libere na área Dev.');
+    }
+  });
+
   els.btnMobileLogout?.addEventListener('click', () => {
     syncTabContent?.classList.add('hidden');
     syncDevGate?.classList.remove('hidden');
+    applyMobileScreenshotBlock(true);
   });
 
   const btnWifiNearby = document.getElementById('btn-wifi-nearby');
