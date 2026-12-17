@@ -66,6 +66,11 @@
       padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer;
     }
     .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .cat-btn {
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 0.86rem; cursor: pointer;
+    }
+    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #052e16; }
     .panel { display: none; }
     .panel.active { display: block; }
     .card {
@@ -103,6 +108,31 @@
     .pill-off { background: rgba(239, 68, 68, 0.2); color: #f87171; }
     .empty { color: var(--muted); text-align: center; padding: 24px; }
     .table-wrap { overflow-x: auto; }
+    .desktop-progress-wrap { width: 100%; margin-top: 8px; }
+    .desktop-progress-track {
+      width: 100%; height: 10px; background: var(--bg); border-radius: 999px;
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .desktop-progress-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--primary));
+      transition: width 0.2s ease;
+    }
+    .desktop-progress-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .desktop-toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 200;
+      background: #020617; color: #fff; border: 1px solid var(--accent);
+      padding: 12px 18px; border-radius: 12px; font-size: 0.88rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); max-width: 380px;
+    }
+    .desktop-modal {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); z-index: 250;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .desktop-modal-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 440px; width: 100%; padding: 18px;
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -119,13 +149,51 @@
     </header>
 
     <div id="update-banner" class="update-banner">
-      <div>
+      <div style="flex: 1; min-width: 240px;">
         <strong id="update-title">Sistema atualizado</strong>
         <div id="update-notes" style="color: var(--muted); font-size: 0.84rem; margin-top: 2px;">Carregando informações da versão...</div>
+        <div id="desktop-progress-wrap" class="desktop-progress-wrap hidden">
+          <div class="desktop-progress-track">
+            <div id="desktop-progress-fill" class="desktop-progress-fill"></div>
+          </div>
+          <div id="desktop-progress-label" class="desktop-progress-label">Verificando atualização... 0%</div>
+        </div>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
         <button class="btn btn-secondary btn-sm" id="btn-check-desktop-update">Verificar Atualização</button>
         <a id="btn-desktop-apk" class="btn btn-accent btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:none;">Baixar APK Novo</a>
+      </div>
+    </div>
+
+    <div id="desktop-toast" class="desktop-toast hidden"></div>
+
+    <div id="desktop-updating-modal" class="desktop-modal hidden">
+      <div class="desktop-modal-card">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <img src="/assets/rsdev-logo.svg" alt="RSDev" style="width:36px; height:36px; border-radius:8px;" />
+          <div>
+            <h2 style="margin:0; font-size:1.05rem;">RSDev • Atualizando o Sistema</h2>
+            <p id="desktop-updating-subtitle" style="margin:2px 0 0; color:var(--muted); font-size:0.84rem;">Preparando nova versão...</p>
+          </div>
+        </div>
+        <div class="desktop-progress-track">
+          <div id="desktop-modal-progress-fill" class="desktop-progress-fill"></div>
+        </div>
+        <div id="desktop-modal-progress-label" class="desktop-progress-label" style="margin-top:8px;">Conectando ao GitHub... 0%</div>
+      </div>
+    </div>
+
+    <div id="desktop-updated-modal" class="desktop-modal hidden">
+      <div class="desktop-modal-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img src="/assets/rsdev-logo.svg" alt="RSDev" style="width:34px; height:34px; border-radius:8px;" />
+            <h2 style="margin:0; font-size:1.05rem;">RSDev • Atualização do Sistema</h2>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">OK</button>
+        </div>
+        <p id="desktop-updated-info" style="color:var(--muted); font-size:0.9rem; line-height:1.45; margin-bottom:14px;"></p>
+        <button class="btn btn-accent" style="width:100%;" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">Continuar</button>
       </div>
     </div>
 
@@ -156,10 +224,10 @@
           </div>
         </div>
         <div class="tabs" id="cat-filters" style="margin-bottom: 10px;">
-          <button class="tab-btn active" data-cat-filter="all">Todos</button>
-          <button class="tab-btn" data-cat-filter="Alimentação">🍽️ Alimentação</button>
-          <button class="tab-btn" data-cat-filter="Seco">📦 Seco</button>
-          <button class="tab-btn" data-cat-filter="Hortifrúti">🥬 Hortifrúti</button>
+          <button type="button" class="cat-btn active" data-cat-filter="all">Todos</button>
+          <button type="button" class="cat-btn" data-cat-filter="Alimentação">🍽️ Alimentação</button>
+          <button type="button" class="cat-btn" data-cat-filter="Seco">📦 Seco</button>
+          <button type="button" class="cat-btn" data-cat-filter="Hortifrúti">🥬 Hortifrúti</button>
         </div>
         <div id="cat-summary-bar" style="margin-bottom: 12px; padding: 9px 12px; border-radius: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); font-size: 0.86rem;">
           Mostrando: <strong>Todos</strong>
@@ -270,9 +338,9 @@
       });
     });
 
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
+    document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => b.classList.remove('active'));
         document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
@@ -438,37 +506,120 @@
       return 0;
     }
 
-    async function checkDesktopUpdate() {
+    function showDesktopToast(msg) {
+      const toast = document.getElementById('desktop-toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(showDesktopToast._t);
+      showDesktopToast._t = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    function notifyDesktopSystem(title, body, htmlInfo) {
+      showDesktopToast(`${title} — ${body}`);
+      if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+          try { new Notification(title, { body, icon: '/assets/rsdev-logo.svg' }); } catch {}
+        } else if (Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      }
+      if (htmlInfo) {
+        document.getElementById('desktop-updated-info').innerHTML = htmlInfo;
+        document.getElementById('desktop-updated-modal').classList.remove('hidden');
+      }
+    }
+
+    async function runDesktopProgressBar(labelPrefix) {
+      const wrap = document.getElementById('desktop-progress-wrap');
+      const fill = document.getElementById('desktop-progress-fill');
+      const label = document.getElementById('desktop-progress-label');
+      wrap.classList.remove('hidden');
+      for (const pct of [15, 40, 70, 90, 100]) {
+        fill.style.width = `${pct}%`;
+        label.textContent = `${labelPrefix} ${pct}%`;
+        await new Promise((r) => setTimeout(r, 180));
+      }
+      setTimeout(() => wrap.classList.add('hidden'), 900);
+    }
+
+    async function runDesktopModalUpdateProgress(targetVersion) {
+      const modal = document.getElementById('desktop-updating-modal');
+      const sub = document.getElementById('desktop-updating-subtitle');
+      const fill = document.getElementById('desktop-modal-progress-fill');
+      const label = document.getElementById('desktop-modal-progress-label');
+      sub.textContent = `Carregando atualização v${targetVersion} do GitHub...`;
+      modal.classList.remove('hidden');
+      for (const pct of [12, 35, 62, 85, 100]) {
+        fill.style.width = `${pct}%`;
+        label.textContent = pct < 100
+          ? `Atualizando sistema para v${targetVersion}... ${pct}%`
+          : `Atualização v${targetVersion} concluída! 100%`;
+        await new Promise((r) => setTimeout(r, 260));
+      }
+      modal.classList.add('hidden');
+    }
+
+    async function checkDesktopUpdate(manual = false) {
+      const localVer = desktopData.appVersion || '1.0.0';
+      const localNotes = desktopData.versionNotes || 'Sistema em dia';
+      const banner = document.getElementById('update-banner');
+      const title = document.getElementById('update-title');
+      const notes = document.getElementById('update-notes');
+      const btnApk = document.getElementById('btn-desktop-apk');
+
+      if (manual) {
+        await runDesktopProgressBar('Verificando atualização no GitHub...');
+      }
+
       try {
         const res = await fetch(`https://raw.githubusercontent.com/Chip360z/RSDev_Coletor/main/www/version.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const remote = await res.json();
-        const localVer = desktopData.appVersion || '1.0.0';
-        const banner = document.getElementById('update-banner');
-        const title = document.getElementById('update-title');
-        const notes = document.getElementById('update-notes');
-        const btnApk = document.getElementById('btn-desktop-apk');
-        if (remote.version && compareVersions(remote.version, localVer) > 0) {
+        const remote = res.ok ? await res.json() : null;
+        const lastNotifiedVer = localStorage.getItem('rsdev_desktop_last_ver');
+
+        if (remote?.version && compareVersions(remote.version, localVer) > 0) {
           banner.classList.add('has-new');
           title.textContent = `Nova atualização disponível: v${remote.version}`;
           notes.textContent = `Instalada: v${localVer} • Novidades: ${remote.notes || 'Nova versão disponível'}`;
           btnApk.href = remote.apkUrl || desktopData.apkUrl || '#';
           btnApk.style.display = 'inline-block';
-        } else {
-          banner.classList.remove('has-new');
-          title.textContent = `Sistema atualizado (v${localVer})`;
-          notes.textContent = `O que há nesta versão: ${desktopData.versionNotes || remote.notes || 'Sistema em dia'}`;
-          btnApk.style.display = 'none';
+
+          if (manual || lastNotifiedVer !== remote.version) {
+            await runDesktopModalUpdateProgress(remote.version);
+            localStorage.setItem('rsdev_desktop_last_ver', remote.version);
+            notifyDesktopSystem(
+              `RSDev • Nova Atualização v${remote.version}`,
+              remote.notes || 'Nova atualização disponível.',
+              `Nova versão disponível no GitHub: <strong>v${remote.version}</strong> (Atual: <strong>v${localVer}</strong>)<br><br><strong>O que foi atualizado:</strong><br>${remote.notes || 'Melhorias no sistema.'}`
+            );
+          }
+          return;
         }
       } catch {
-        // Sem internet no momento
+        // Segue com informações locais
       }
+
+      banner.classList.remove('has-new');
+      title.textContent = `Sistema atualizado (v${localVer})`;
+      notes.textContent = `O que há nesta versão: ${localNotes}`;
+      btnApk.style.display = 'none';
+
+      const prevDesktopVer = localStorage.getItem('rsdev_desktop_last_ver');
+      if (manual || (prevDesktopVer && compareVersions(localVer, prevDesktopVer) > 0)) {
+        await runDesktopModalUpdateProgress(localVer);
+        notifyDesktopSystem(
+          `RSDev • Sistema Atualizado (v${localVer})`,
+          localNotes,
+          `Sistema atualizado para <strong>v${localVer}</strong>!<br><br><strong>Informações da atualização:</strong><br>${localNotes}`
+        );
+      }
+      localStorage.setItem('rsdev_desktop_last_ver', localVer);
     }
 
-    document.getElementById('btn-check-desktop-update').addEventListener('click', checkDesktopUpdate);
+    document.getElementById('btn-check-desktop-update').addEventListener('click', () => checkDesktopUpdate(true));
 
-    loadData().then(checkDesktopUpdate);
+    loadData().then(() => checkDesktopUpdate(false));
     setInterval(loadData, 3000);
+    setInterval(() => checkDesktopUpdate(false), 60000);
   </script>
 </body>
 </html>
