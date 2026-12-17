@@ -126,24 +126,46 @@ function setRealtimeProgress(pct, active = true) {
 }
 
 function updateOnlineBadge(syncing = false) {
+  const netStatusEl = document.getElementById('wifi-network-status');
   if (!navigator.onLine) {
     serverConnected = false;
     els.statusBadge.textContent = 'Offline';
     els.statusBadge.className = 'badge badge-offline';
+    if (netStatusEl) {
+      netStatusEl.textContent = '○ Sem conexão de rede';
+      netStatusEl.style.color = '#f87171';
+      netStatusEl.style.borderColor = 'rgba(239,68,68,0.35)';
+      netStatusEl.style.background = 'rgba(239,68,68,0.12)';
+    }
     return;
   }
   if (syncing) {
     els.statusBadge.textContent = 'Sincronizando...';
     els.statusBadge.className = 'badge badge-online';
+    if (netStatusEl) {
+      netStatusEl.textContent = '🔄 Sincronizando na rede...';
+    }
     return;
   }
   if (serverConnected) {
     els.statusBadge.textContent = '● Conectado';
     els.statusBadge.className = 'badge badge-connected';
+    if (netStatusEl) {
+      netStatusEl.textContent = '● Conectado na Rede e Funcionando';
+      netStatusEl.style.color = '#34d399';
+      netStatusEl.style.borderColor = 'rgba(16,185,129,0.35)';
+      netStatusEl.style.background = 'rgba(16,185,129,0.14)';
+    }
     return;
   }
   els.statusBadge.textContent = 'Wi-Fi / Online';
   els.statusBadge.className = 'badge badge-online';
+  if (netStatusEl) {
+    netStatusEl.textContent = '● Conectado na Rede (Aguardando Desktop)';
+    netStatusEl.style.color = '#38bdf8';
+    netStatusEl.style.borderColor = 'rgba(14,165,233,0.35)';
+    netStatusEl.style.background = 'rgba(14,165,233,0.12)';
+  }
 }
 
 async function refreshServerConnection() {
@@ -1418,6 +1440,54 @@ function renderHortifrutiSuggestions(query) {
   }
 
   els.btnWifiScan.addEventListener('click', scanWifiNetwork);
+
+  const btnToggleDevWifi = document.getElementById('btn-toggle-dev-wifi');
+  const devWifiAuthBox = document.getElementById('dev-wifi-auth-box');
+  const devWifiPassword = document.getElementById('dev-wifi-password');
+  const devWifiError = document.getElementById('dev-wifi-error');
+  const devServerConfigBox = document.getElementById('dev-server-config-box');
+
+  btnToggleDevWifi?.addEventListener('click', () => {
+    if (!devServerConfigBox?.classList.contains('hidden')) {
+      devServerConfigBox.classList.add('hidden');
+      devWifiAuthBox?.classList.add('hidden');
+      return;
+    }
+    devWifiError?.classList.add('hidden');
+    if (devWifiPassword) devWifiPassword.value = '';
+    devWifiAuthBox?.classList.toggle('hidden');
+    if (!devWifiAuthBox?.classList.contains('hidden')) {
+      devWifiPassword?.focus();
+    }
+  });
+
+  document.getElementById('btn-dev-wifi-cancel')?.addEventListener('click', () => {
+    devWifiAuthBox?.classList.add('hidden');
+    if (devWifiPassword) devWifiPassword.value = '';
+    devWifiError?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-dev-wifi-unlock')?.addEventListener('click', () => {
+    const typed = (devWifiPassword?.value || '').trim();
+    const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'rsdev2026';
+    if (typed !== expectedDevPin) {
+      if (devWifiError) {
+        devWifiError.textContent = 'Senha Dev incorreta.';
+        devWifiError.classList.remove('hidden');
+      }
+      return;
+    }
+    devWifiError?.classList.add('hidden');
+    devWifiAuthBox?.classList.add('hidden');
+    if (devWifiPassword) devWifiPassword.value = '';
+    devServerConfigBox?.classList.remove('hidden');
+    showToast('Área Dev desbloqueada.');
+  });
+
+  document.getElementById('btn-dev-wifi-lock')?.addEventListener('click', () => {
+    devServerConfigBox?.classList.add('hidden');
+    showToast('Área Dev bloqueada.');
+  });
 
   const btnWifiNearby = document.getElementById('btn-wifi-nearby');
   const wifiNearbyList = document.getElementById('wifi-nearby-list');

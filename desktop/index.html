@@ -637,7 +637,11 @@
 
     function renderAll() {
       const ips = (desktopData.serverIps || []).map((ip) => `http://${ip}:${desktopData.port}`).join(' • ');
-      document.getElementById('server-info').textContent = ips ? `Conectar Celular: ${ips}` : `Porta ${desktopData.port}`;
+      const serverInfoEl = document.getElementById('server-info');
+      serverInfoEl.textContent = ips
+        ? '● Conectado na Rede e Funcionando'
+        : `● Servidor Ativo (Porta ${desktopData.port})`;
+      if (ips) serverInfoEl.title = `Rede ativa: ${ips}`;
       const savedVer = localStorage.getItem('rsdev_desktop_last_ver');
       const baseVer = desktopData.appVersion || '1.0.22';
       const displayVer = savedVer && compareVersions(savedVer, baseVer) > 0

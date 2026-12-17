@@ -324,17 +324,43 @@
             </div>
           </div>
 
-          <button type="button" id="btn-wifi-scan" class="btn btn-primary btn-block mt-sm">
-            🔍 Procurar Servidor Desktop na Rede
-          </button>
-
-          <div class="input-group mt-sm">
-            <input type="text" id="wifi-manual-url" class="input" placeholder="Ou digite o IP do PC (ex: 192.168.1.10)" autocomplete="off" />
-            <button type="button" id="btn-wifi-connect" class="btn btn-secondary">Conectar</button>
+          <div id="wifi-network-status" class="wifi-connected-info" style="margin-bottom:8px;">
+            ○ Verificando conexão na rede...
           </div>
 
-          <div id="wifi-connected-info" class="wifi-connected-info hidden"></div>
-          <div id="wifi-found-list" class="item-list mt-sm hidden"></div>
+          <button type="button" id="btn-toggle-dev-wifi" class="btn btn-ghost btn-block btn-sm mt-sm">
+            🔒 Configurações de Servidor (Somente Dev)
+          </button>
+
+          <div id="dev-wifi-auth-box" class="scan-row mt-sm hidden" style="padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--bg);">
+            <label for="dev-wifi-password" class="field-label">Senha do Desenvolvedor (Dev)</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="dev-wifi-password" class="input" placeholder="Digite a senha Dev" autocomplete="off" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="dev-wifi-password" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+            <p id="dev-wifi-error" class="help-text hidden" style="color:#f87171; margin-top:4px;"></p>
+            <div class="btn-grid mt-sm">
+              <button type="button" id="btn-dev-wifi-unlock" class="btn btn-accent">Desbloquear</button>
+              <button type="button" id="btn-dev-wifi-cancel" class="btn btn-secondary">Cancelar</button>
+            </div>
+          </div>
+
+          <div id="dev-server-config-box" class="hidden mt-sm">
+            <button type="button" id="btn-wifi-scan" class="btn btn-primary btn-block">
+              🔍 Procurar Servidor Desktop na Rede
+            </button>
+
+            <div class="input-group mt-sm">
+              <input type="text" id="wifi-manual-url" class="input" placeholder="Ou digite o IP do PC (ex: 192.168.1.10)" autocomplete="off" />
+              <button type="button" id="btn-wifi-connect" class="btn btn-secondary">Conectar</button>
+            </div>
+
+            <div id="wifi-connected-info" class="wifi-connected-info hidden"></div>
+            <div id="wifi-found-list" class="item-list mt-sm hidden"></div>
+            <button type="button" id="btn-dev-wifi-lock" class="btn btn-ghost btn-block btn-sm mt-sm">
+              🔒 Ocultar / Bloquear Área Dev
+            </button>
+          </div>
 
           <div class="btn-grid mt-sm">
             <button type="button" id="btn-sync-pull" class="btn btn-accent">Baixar Carga</button>
