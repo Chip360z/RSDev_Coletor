@@ -53,6 +53,18 @@ function main() {
   console.log('Sincronizando arquivos web com Android...');
   run('npx cap sync android', rootDir);
 
+  const manifestPath = path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
+  if (fs.existsSync(manifestPath)) {
+    let manifest = fs.readFileSync(manifestPath, 'utf8');
+    if (!manifest.includes('android.permission.CAMERA')) {
+      manifest = manifest.replace(
+        '</manifest>',
+        '    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.FLASHLIGHT" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>'
+      );
+      fs.writeFileSync(manifestPath, manifest, 'utf8');
+    }
+  }
+
   // Garante local.properties no Windows caso ANDROID_HOME não esteja nas variáveis de ambiente
   const localPropsPath = path.join(androidDir, 'local.properties');
   if (!fs.existsSync(localPropsPath)) {

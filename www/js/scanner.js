@@ -63,6 +63,28 @@ function getMlKitFormatsForMode(mode) {
 }
 
 /**
+ * Solicita permissão da câmera antecipadamente no app Android (Capacitor) ou navegador.
+ */
+export async function ensureCameraPermission() {
+  const mlkit = window.Capacitor?.Plugins?.BarcodeScanner;
+  if (mlkit) {
+    try {
+      const current = await mlkit.checkPermissions();
+      if (current.camera === 'granted' || current.camera === 'limited') return true;
+      const req = await mlkit.requestPermissions();
+      if (req.camera === 'granted' || req.camera === 'limited') return true;
+      if (req.camera === 'denied' && typeof mlkit.openSettings === 'function') {
+        await mlkit.openSettings().catch(() => {});
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+  return Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+/**
  * Tenta ler código usando ML Kit (APK Capacitor) ou fallback de câmera Web.
  */
 export async function scanWithCamera({ onCode, onStatus, videoEl, modalEl, mode = 'all', getMode }) {
@@ -70,9 +92,9 @@ export async function scanWithCamera({ onCode, onStatus, videoEl, modalEl, mode 
   const mlkit = window.Capacitor?.Plugins?.BarcodeScanner;
   if (mlkit) {
     try {
-      const perm = await mlkit.requestPermissions();
-      if (perm.camera !== 'granted' && perm.camera !== 'limited') {
-        throw new Error('Permissão de câmera negada.');
+      const granted = await ensureCameraPermission();
+      if (!granted) {
+        throw new Error('Permissão de câmera negada. Libere a câmera nas configurações do celular.');
       }
       const currentMode = activeMode();
       const scanOptions = currentMode === 'all' ? {} : { formats: getMlKitFormatsForMode(currentMode) };

@@ -304,10 +304,28 @@
 
         <div class="card">
           <h2>Sincronizar via Wi-Fi</h2>
-          <p class="help-text">Procura automaticamente o servidor na rede Wi-Fi em que o celular está conectado.</p>
+          <p class="help-text">Procure as redes Wi-Fi próximas, conecte com a senha e sincronize direto com o Desktop.</p>
 
-          <button type="button" id="btn-wifi-scan" class="btn btn-primary btn-block">
-            🔍 Procurar Servidor na Rede Wi-Fi
+          <button type="button" id="btn-wifi-nearby" class="btn btn-accent btn-block">
+            📶 Procurar Redes Wi-Fi Próximas
+          </button>
+
+          <div id="wifi-nearby-list" class="item-list mt-sm hidden"></div>
+
+          <div id="wifi-password-box" class="scan-row mt-sm hidden" style="padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--bg);">
+            <label for="wifi-net-password" class="field-label">Rede selecionada: <strong id="wifi-selected-ssid" style="color:#34d399;"></strong></label>
+            <div class="pw-input-wrap">
+              <input type="password" id="wifi-net-password" class="input" placeholder="Digite a senha do Wi-Fi" autocomplete="off" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="wifi-net-password" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+            <div class="btn-grid mt-sm">
+              <button type="button" id="btn-wifi-net-connect" class="btn btn-accent">Conectar e Sincronizar</button>
+              <button type="button" id="btn-wifi-net-cancel" class="btn btn-secondary">Cancelar</button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-wifi-scan" class="btn btn-primary btn-block mt-sm">
+            🔍 Procurar Servidor Desktop na Rede
           </button>
 
           <div class="input-group mt-sm">

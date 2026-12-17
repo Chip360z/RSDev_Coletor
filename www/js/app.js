@@ -9,7 +9,7 @@ import {
   saveHistory,
   saveServerUrl,
 } from './storage.js';
-import { playBeep, scanWithCamera, triggerHaptic } from './scanner.js';
+import { ensureCameraPermission, playBeep, scanWithCamera, triggerHaptic } from './scanner.js';
 import { checkForAppUpdate, compareVersions } from './updater.js';
 import { APP_VERSION } from './version.js';
 
@@ -1395,6 +1395,78 @@ function renderHortifrutiSuggestions(query) {
   }
 
   els.btnWifiScan.addEventListener('click', scanWifiNetwork);
+
+  const btnWifiNearby = document.getElementById('btn-wifi-nearby');
+  const wifiNearbyList = document.getElementById('wifi-nearby-list');
+  const wifiPasswordBox = document.getElementById('wifi-password-box');
+  const wifiSelectedSsidEl = document.getElementById('wifi-selected-ssid');
+  const wifiNetPasswordInput = document.getElementById('wifi-net-password');
+  let selectedWifiSsid = '';
+
+  btnWifiNearby?.addEventListener('click', async () => {
+    const wifiPlugin = window.Capacitor?.Plugins?.WifiConnect;
+    if (!wifiPlugin) {
+      showToast('Escaneando servidor Desktop na rede Wi-Fi atual...');
+      appendSyncLog('Lista de SSIDs disponível no APK Android. Buscando servidor Desktop na rede atual...');
+      await scanWifiNetwork();
+      return;
+    }
+    try {
+      showToast('Procurando redes Wi-Fi próximas...');
+      const res = await wifiPlugin.scanWifiNetworks();
+      const networks = Array.isArray(res?.networks) ? res.networks : [];
+      wifiNearbyList.classList.remove('hidden');
+      wifiPasswordBox.classList.add('hidden');
+      if (networks.length === 0) {
+        wifiNearbyList.innerHTML = '<div class="help-text">Nenhuma rede Wi-Fi encontrada. Ative o Wi-Fi e a Localização do celular.</div>';
+        return;
+      }
+      wifiNearbyList.innerHTML = networks.map((n) => {
+        const lock = n.secured ? '🔒' : '🔓';
+        const bars = '📶';
+        return `<button type="button" class="hf-suggestion-item" data-wifi-ssid="${escapeHtml(n.ssid)}" style="width:100%;">
+          <span>${bars} <strong>${escapeHtml(n.ssid)}</strong></span>
+          <span class="hf-suggestion-type">${lock} Sinal ${Number(n.level || 0) + 1}/5</span>
+        </button>`;
+      }).join('');
+    } catch (err) {
+      showToast(err?.message || 'Erro ao procurar redes Wi-Fi.');
+    }
+  });
+
+  wifiNearbyList?.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-wifi-ssid]');
+    if (!item) return;
+    selectedWifiSsid = item.dataset.wifiSsid || '';
+    if (!selectedWifiSsid) return;
+    wifiSelectedSsidEl.textContent = selectedWifiSsid;
+    wifiNetPasswordInput.value = '';
+    wifiPasswordBox.classList.remove('hidden');
+    wifiNetPasswordInput.focus();
+  });
+
+  document.getElementById('btn-wifi-net-cancel')?.addEventListener('click', () => {
+    wifiPasswordBox.classList.add('hidden');
+    selectedWifiSsid = '';
+  });
+
+  document.getElementById('btn-wifi-net-connect')?.addEventListener('click', async () => {
+    const wifiPlugin = window.Capacitor?.Plugins?.WifiConnect;
+    if (!wifiPlugin || !selectedWifiSsid) return;
+    const password = wifiNetPasswordInput.value;
+    try {
+      showToast(`Conectando em ${selectedWifiSsid}...`);
+      appendSyncLog(`Conectando ao Wi-Fi "${selectedWifiSsid}"...`);
+      await wifiPlugin.connectToWifi({ ssid: selectedWifiSsid, password });
+      wifiPasswordBox.classList.add('hidden');
+      showToast(`Conectado em ${selectedWifiSsid}! Buscando Desktop...`);
+      appendSyncLog(`Wi-Fi "${selectedWifiSsid}" conectado. Procurando servidor Desktop...`);
+      await scanWifiNetwork();
+    } catch (err) {
+      showToast(err?.message || 'Não foi possível conectar na rede Wi-Fi.');
+      appendSyncLog(`Erro Wi-Fi: ${err?.message || 'Falha na conexão'}`);
+    }
+  });
 
   document.getElementById('btn-wifi-connect')?.addEventListener('click', async () => {
     let raw = (els.wifiManualUrl?.value || '').trim();
@@ -4049,3 +4121,6 @@ setInterval(refreshServerConnection, 15000);
 checkPostUpdatePopup();
 runUpdateCheck(false);
 setInterval(() => runUpdateCheck(false), 60000);
+if (window.Capacitor) {
+  setTimeout(() => { ensureCameraPermission(); }, 1200);
+}
