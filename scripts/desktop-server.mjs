@@ -6,8 +6,30 @@ import { exec } from 'node:child_process';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DESKTOP_DIR = path.resolve('desktop');
+const ASSETS_DIR = path.resolve('www', 'assets');
 const DATA_DIR = path.join(DESKTOP_DIR, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
+
+function readSystemVersion() {
+  let version = '1.0.0';
+  let notes = 'Sistema pronto para uso.';
+  let apkUrl = 'https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+    if (pkg.version) version = pkg.version;
+  } catch {
+    // ignora
+  }
+  try {
+    const vJson = JSON.parse(fs.readFileSync(path.resolve('www', 'version.json'), 'utf8'));
+    if (vJson.version) version = vJson.version;
+    if (vJson.notes) notes = vJson.notes;
+    if (vJson.apkUrl) apkUrl = vJson.apkUrl;
+  } catch {
+    // ignora
+  }
+  return { version, notes, apkUrl };
+}
 
 function ensureDb() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -141,12 +163,16 @@ const server = http.createServer(async (req, res) => {
     // Dados completos do painel Desktop
     if (req.method === 'GET' && pathname === '/api/desktop/dados') {
       const db = readDb();
+      const sys = readSystemVersion();
       sendJson(res, 200, {
         employees: db.employees || [],
         catalog: db.catalog || [],
         audits: db.audits || [],
         serverIps: getLocalIps(),
         port: PORT,
+        appVersion: sys.version,
+        versionNotes: sys.notes,
+        apkUrl: sys.apkUrl,
       });
       return;
     }
@@ -214,6 +240,22 @@ const server = http.createServer(async (req, res) => {
       db.catalog = itens;
       writeDb(db);
       sendJson(res, 200, { ok: true, count: itens.length });
+      return;
+    }
+
+    // Servir assets da empresa (logo)
+    if (req.method === 'GET' && pathname.startsWith('/assets/')) {
+      const safeAsset = path.basename(pathname);
+      const assetPath = path.join(ASSETS_DIR, safeAsset);
+      if (!fs.existsSync(assetPath)) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      const ext = path.extname(assetPath).toLowerCase();
+      const mime = ext === '.svg' ? 'image/svg+xml' : ext === '.png' ? 'image/png' : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+      fs.createReadStream(assetPath).pipe(res);
       return;
     }
 

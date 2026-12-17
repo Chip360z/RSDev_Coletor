@@ -68,8 +68,11 @@ const els = {
 
   wifiFoundList: document.getElementById('wifi-found-list'),
   wifiConnectedInfo: document.getElementById('wifi-connected-info'),
+  wifiManualUrl: document.getElementById('wifi-manual-url'),
   btnWifiScan: document.getElementById('btn-wifi-scan'),
   syncLog: document.getElementById('sync-log'),
+  operatorSelect: document.getElementById('operator-select'),
+  operatorStatusText: document.getElementById('operator-status-text'),
 
   cameraModal: document.getElementById('camera-modal'),
   cameraVideo: document.getElementById('camera-video'),
@@ -209,6 +212,17 @@ function applyMovementType(type) {
   });
 }
 
+let productCategory = localStorage.getItem('rsdev_product_category') || 'Alimentação';
+if (!['Alimentação', 'Seco'].includes(productCategory)) productCategory = 'Alimentação';
+
+function applyProductCategory(cat) {
+  productCategory = cat === 'Seco' ? 'Seco' : 'Alimentação';
+  localStorage.setItem('rsdev_product_category', productCategory);
+  document.querySelectorAll('[data-product-category]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.productCategory === productCategory);
+  });
+}
+
 function applyCollectMode(mode) {
   const validMode = ['single', 'manual', 'box'].includes(mode) ? mode : 'single';
   localStorage.setItem('rsdev_collect_mode', validMode);
@@ -276,6 +290,7 @@ function registerScan(rawCode) {
     fardos: nextFardos,
     entries: isExit ? prevEntries : prevEntries + qtyToAdd,
     exits: isExit ? prevExits + qtyToAdd : prevExits,
+    category: productCategory,
     unitsPerFardo: isFardo ? unitsPerFardo : (state.counts[code]?.unitsPerFardo || 0),
     customDescription: qrDesc || state.counts[code]?.customDescription || '',
     customCompany: qrCompany || state.counts[code]?.customCompany || '',
@@ -454,10 +469,14 @@ function renderRecentHistory() {
 function renderAuditList() {
   const query = els.auditSearch.value.trim().toLowerCase();
   const rows = buildAuditRows(state.catalog, state.counts).filter((r) => {
-    if (currentFilter === 'divergent' && r.status === 'ok') return false;
-    if (currentFilter === 'missing' && r.status !== 'missing') return false;
-    if (currentFilter === 'excess' && r.status !== 'excess') return false;
-    if (currentFilter === 'uncataloged' && r.status !== 'uncataloged') return false;
+    if (currentFilter === 'Alimentação' || currentFilter === 'Seco' || currentFilter === 'Hortifrúti') {
+      if ((r.category || 'Seco') !== currentFilter) return false;
+    } else {
+      if (currentFilter === 'divergent' && r.status === 'ok') return false;
+      if (currentFilter === 'missing' && r.status !== 'missing') return false;
+      if (currentFilter === 'excess' && r.status !== 'excess') return false;
+      if (currentFilter === 'uncataloged' && r.status !== 'uncataloged') return false;
+    }
 
     if (!query) return true;
     return (
@@ -492,8 +511,8 @@ function renderAuditList() {
         <div class="list-item-info">
           ${r.company ? `<div class="list-item-company">${escapeHtml(r.company)}</div>` : ''}
           <div class="list-item-desc">${escapeHtml(r.description)}</div>
-          <div class="list-item-code">${escapeHtml(r.code)} <span class="tag ${tagClass}">${statusText}</span></div>
-          <div class="list-item-meta">Esperado: ${r.expected} • Contado: ${r.counted}${r.fardos ? ' (' + r.fardos + ' fardos)' : ''}${r.location ? ' • Loc: ' + escapeHtml(r.location) : ''}</div>
+          <div class="list-item-code">${escapeHtml(r.code)} <span class="tag ${tagClass}">${statusText}</span> <span class="tag">${escapeHtml(r.category || 'Seco')}</span></div>
+          <div class="list-item-meta">Esperado: ${r.expected} • Contado: ${r.counted} • Ent: ${r.entries || 0} / Saí: ${r.exits || 0}${r.fardos ? ' (' + r.fardos + ' cx)' : ''}${r.location ? ' • Loc: ' + escapeHtml(r.location) : ''}</div>
         </div>
         <div class="list-item-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-adjust="${escapeHtml(r.code)}" data-delta="-1">-</button>
@@ -721,6 +740,7 @@ async function pushAuditToServer({ silent = false } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         sentAt: new Date().toISOString(),
+        operador: getActiveOperator(),
         totalItens: rows.length,
         itens: rows,
       }),
@@ -792,6 +812,13 @@ function bindEvents() {
   document.querySelectorAll('[data-movement]').forEach((btn) => {
     btn.addEventListener('click', () => {
       applyMovementType(btn.dataset.movement);
+    });
+  });
+
+  applyProductCategory(productCategory);
+  document.querySelectorAll('[data-product-category]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyProductCategory(btn.dataset.productCategory);
     });
   });
 
@@ -1368,6 +1395,26 @@ function renderHortifrutiSuggestions(query) {
 
   els.btnWifiScan.addEventListener('click', scanWifiNetwork);
 
+  document.getElementById('btn-wifi-connect')?.addEventListener('click', async () => {
+    let raw = (els.wifiManualUrl?.value || '').trim();
+    if (!raw) {
+      showToast('Digite o IP ou endereço do servidor Desktop.');
+      return;
+    }
+    if (!/^https?:\/\//i.test(raw)) raw = `http://${raw}`;
+    if (!/:\d+(\/|$)/.test(raw.replace(/^https?:\/\//i, ''))) {
+      raw = `${raw.replace(/\/+$/, '')}:3000`;
+    }
+    const ok = await probeServerUrl(raw);
+    if (ok) {
+      setConnectedServer(ok);
+      appendSyncLog(`Conectado manualmente em: ${ok}`);
+      showToast(`Conectado ao Desktop: ${ok}`);
+    } else {
+      showToast('Não foi possível conectar nesse IP. Confira se o Desktop está aberto.');
+    }
+  });
+
   els.wifiFoundList.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-wifi]');
     if (!btn) return;
@@ -1422,6 +1469,82 @@ function renderHortifrutiSuggestions(query) {
     } finally {
       updateOnlineBadge(false);
     }
+  });
+
+let activeOperator = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('rsdev_active_operator') || 'null');
+  } catch {
+    return null;
+  }
+})();
+let desktopOperators = [];
+
+function getActiveOperator() {
+  return activeOperator;
+}
+
+function renderOperatorState() {
+  if (els.operatorStatusText) {
+    els.operatorStatusText.innerHTML = activeOperator?.nome
+      ? `Operador ativo: <strong>${escapeHtml(activeOperator.nome)}</strong>${activeOperator.cargo ? ` (${escapeHtml(activeOperator.cargo)})` : ''}`
+      : 'Nenhum operador selecionado.';
+  }
+  if (els.operatorSelect) {
+    const opts = ['<option value="">-- Selecione o funcionário --</option>'];
+    for (const op of desktopOperators) {
+      const sel = activeOperator?.id === op.id ? ' selected' : '';
+      opts.push(`<option value="${escapeHtml(op.id)}"${sel}>${escapeHtml(op.matricula)} - ${escapeHtml(op.nome)}</option>`);
+    }
+    if (activeOperator && !desktopOperators.some((o) => o.id === activeOperator.id)) {
+      opts.push(`<option value="${escapeHtml(activeOperator.id)}" selected>${escapeHtml(activeOperator.matricula || '')} - ${escapeHtml(activeOperator.nome)}</option>`);
+    }
+    els.operatorSelect.innerHTML = opts.join('');
+  }
+}
+
+async function loadOperatorsFromDesktop() {
+  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) {
+    showToast('Conecte ao servidor Wi-Fi primeiro.');
+    return;
+  }
+  try {
+    const res = await fetch(`${base}/api/funcionarios/ativos`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    desktopOperators = Array.isArray(data.funcionarios) ? data.funcionarios : [];
+    renderOperatorState();
+    showToast(`${desktopOperators.length} funcionário(s) carregado(s).`);
+  } catch (err) {
+    showToast(`Erro ao carregar funcionários: ${err.message}`);
+  }
+}
+
+  renderOperatorState();
+  document.getElementById('btn-sync-operators')?.addEventListener('click', loadOperatorsFromDesktop);
+  els.operatorSelect?.addEventListener('change', () => {
+    const id = els.operatorSelect.value;
+    if (!id) {
+      activeOperator = null;
+      localStorage.removeItem('rsdev_active_operator');
+      renderOperatorState();
+      return;
+    }
+    const found = desktopOperators.find((o) => o.id === id);
+    if (!found) return;
+    if (found.pin) {
+      const typed = prompt(`Digite o PIN de ${found.nome}:`);
+      if (typed === null || typed.trim() !== String(found.pin)) {
+        showToast('PIN incorreto.');
+        renderOperatorState();
+        return;
+      }
+    }
+    activeOperator = { id: found.id, nome: found.nome, matricula: found.matricula, cargo: found.cargo };
+    localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+    renderOperatorState();
+    showToast(`Operador selecionado: ${found.nome}`);
   });
 
   document.getElementById('btn-sync-push').addEventListener('click', () => {

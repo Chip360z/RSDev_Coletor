@@ -58,6 +58,10 @@
             <button type="button" class="movement-btn active" data-movement="entrada">➕ Entrada</button>
             <button type="button" class="movement-btn" data-movement="saida">➖ Saída</button>
           </div>
+          <div class="movement-bar" role="group" aria-label="Categoria do produto">
+            <button type="button" class="scan-mode-btn active" data-product-category="Alimentação">🍽️ Alimentação</button>
+            <button type="button" class="scan-mode-btn" data-product-category="Seco">📦 Seco</button>
+          </div>
           <div class="scan-row">
             <label for="location-input" class="field-label">Localização / Rua (opcional)</label>
             <input type="text" id="location-input" class="input" placeholder="Ex: A-01-03" autocomplete="off" />
@@ -245,6 +249,9 @@
           <input type="search" id="audit-search" class="input" placeholder="Buscar por código, SKU ou descrição..." />
           <div class="filter-pills">
             <button type="button" class="pill active" data-filter="all">Todos</button>
+            <button type="button" class="pill" data-filter="Alimentação">🍽️ Alimentação</button>
+            <button type="button" class="pill" data-filter="Seco">📦 Seco</button>
+            <button type="button" class="pill" data-filter="Hortifrúti">🥬 Hortifrúti</button>
             <button type="button" class="pill" data-filter="divergent">Divergentes</button>
             <button type="button" class="pill" data-filter="missing">Faltando</button>
             <button type="button" class="pill" data-filter="excess">Sobrando</button>
@@ -307,6 +314,11 @@
             🔍 Procurar Servidor na Rede Wi-Fi
           </button>
 
+          <div class="input-group mt-sm">
+            <input type="text" id="wifi-manual-url" class="input" placeholder="Ou digite o IP do PC (ex: 192.168.1.10)" autocomplete="off" />
+            <button type="button" id="btn-wifi-connect" class="btn btn-secondary">Conectar</button>
+          </div>
+
           <div id="wifi-connected-info" class="wifi-connected-info hidden"></div>
           <div id="wifi-found-list" class="item-list mt-sm hidden"></div>
 
@@ -315,6 +327,19 @@
             <button type="button" id="btn-sync-push" class="btn btn-primary">Enviar Auditoria</button>
           </div>
           <div id="sync-log" class="sync-log hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>Operador do Coletor</h2>
+          <p class="help-text" id="operator-status-text">Nenhum operador selecionado.</p>
+          <div class="scan-row">
+            <select id="operator-select" class="input">
+              <option value="">-- Selecione o funcionário --</option>
+            </select>
+          </div>
+          <button type="button" id="btn-sync-operators" class="btn btn-secondary btn-block mt-sm">
+            👥 Carregar Funcionários do Desktop
+          </button>
         </div>
 
         <div class="card">

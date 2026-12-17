@@ -115,6 +115,7 @@ export function buildAuditRows(catalog = {}, counts = {}) {
       company: cnt?.customCompany || cat?.company || '',
       photo: cnt?.customPhoto || cat?.photo || '',
       location: cnt?.location || cat?.location || '',
+      category: cnt?.category || cat?.category || (cnt?.customCompany === 'Hortifrúti' ? 'Hortifrúti' : 'Seco'),
       expected,
       counted,
       entries: cnt?.entries || 0,
@@ -130,12 +131,13 @@ export function buildAuditRows(catalog = {}, counts = {}) {
 }
 
 export function exportAuditCsv(rows = [], delimiter = ';') {
-  const header = ['codigo', 'sku', 'descricao', 'localizacao', 'esperado', 'contado', 'entradas', 'saidas', 'fardos', 'diferenca', 'status'].join(delimiter);
+  const header = ['codigo', 'sku', 'descricao', 'categoria', 'localizacao', 'esperado', 'contado', 'entradas', 'saidas', 'fardos', 'diferenca', 'status'].join(delimiter);
   const body = (rows || []).map((r) =>
     [
       r.code,
       r.sku,
       `"${String(r.description).replace(/"/g, '""')}"`,
+      r.category || 'Seco',
       r.location,
       r.expected,
       r.counted,
