@@ -37,10 +37,36 @@ export async function triggerHaptic() {
   }
 }
 
+const BARCODE_FORMATS = ['ean_13', 'ean_8', 'code_128', 'code_39', 'code_93', 'upc_a', 'upc_e', 'itf'];
+const QR_FORMATS = ['qr_code', 'data_matrix'];
+
+function getFormatsForMode(mode) {
+  if (mode === 'barcode') return BARCODE_FORMATS;
+  if (mode === 'qr') return QR_FORMATS;
+  return [...QR_FORMATS, ...BARCODE_FORMATS];
+}
+
+function getMlKitFormatsForMode(mode) {
+  const map = {
+    qr_code: 'QR_CODE',
+    data_matrix: 'DATA_MATRIX',
+    ean_13: 'EAN_13',
+    ean_8: 'EAN_8',
+    code_128: 'CODE_128',
+    code_39: 'CODE_39',
+    code_93: 'CODE_93',
+    upc_a: 'UPC_A',
+    upc_e: 'UPC_E',
+    itf: 'ITF',
+  };
+  return getFormatsForMode(mode).map((f) => map[f]).filter(Boolean);
+}
+
 /**
  * Tenta ler código usando ML Kit (APK Capacitor) ou fallback de câmera Web.
  */
-export async function scanWithCamera({ onCode, onStatus, videoEl, modalEl }) {
+export async function scanWithCamera({ onCode, onStatus, videoEl, modalEl, mode = 'all', getMode }) {
+  const activeMode = () => (typeof getMode === 'function' ? getMode() : mode);
   const mlkit = window.Capacitor?.Plugins?.BarcodeScanner;
   if (mlkit) {
     try {
@@ -48,7 +74,9 @@ export async function scanWithCamera({ onCode, onStatus, videoEl, modalEl }) {
       if (perm.camera !== 'granted' && perm.camera !== 'limited') {
         throw new Error('Permissão de câmera negada.');
       }
-      const { barcodes } = await mlkit.scan();
+      const currentMode = activeMode();
+      const scanOptions = currentMode === 'all' ? {} : { formats: getMlKitFormatsForMode(currentMode) };
+      const { barcodes } = await mlkit.scan(scanOptions);
       if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
         onCode(barcodes[0].rawValue);
       }
@@ -108,30 +136,40 @@ export async function scanWithCamera({ onCode, onStatus, videoEl, modalEl }) {
       return stop;
     }
 
-    const desiredFormats = [
-      'qr_code',
-      'ean_13',
-      'ean_8',
-      'code_128',
-      'code_39',
-      'code_93',
-      'upc_a',
-      'upc_e',
-      'itf',
-      'data_matrix',
-    ];
-    let formats = desiredFormats;
-    if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
-      const supported = await window.BarcodeDetector.getSupportedFormats();
-      const filtered = desiredFormats.filter((f) => supported.includes(f));
-      if (filtered.length > 0) formats = filtered;
-    }
+    const supported = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+      ? await window.BarcodeDetector.getSupportedFormats()
+      : null;
 
-    const detector = new window.BarcodeDetector({ formats });
-    onStatus?.('Aponte a câmera para o código de barras ou QR Code');
+    const createDetector = (targetMode) => {
+      const desired = getFormatsForMode(targetMode);
+      const filtered = supported ? desired.filter((f) => supported.includes(f)) : desired;
+      return new window.BarcodeDetector({ formats: filtered.length > 0 ? filtered : desired });
+    };
+
+    let detectorMode = activeMode();
+    let detector = createDetector(detectorMode);
+    const statusLabel =
+      detectorMode === 'barcode'
+        ? 'Aponte a câmera para o Código de Barras'
+        : detectorMode === 'qr'
+          ? 'Aponte a câmera para o QR Code'
+          : 'Aponte a câmera para o código de barras ou QR Code';
+    onStatus?.(statusLabel);
 
     const loop = async () => {
       if (stopped) return;
+      const latestMode = activeMode();
+      if (latestMode !== detectorMode) {
+        detectorMode = latestMode;
+        detector = createDetector(detectorMode);
+        onStatus?.(
+          detectorMode === 'barcode'
+            ? 'Modo: Código de Barras'
+            : detectorMode === 'qr'
+              ? 'Modo: QR Code'
+              : 'Modo: Barras + QR Code'
+        );
+      }
       try {
         const codes = await detector.detect(videoEl);
         if (codes.length > 0 && codes[0].rawValue) {

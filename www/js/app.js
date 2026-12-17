@@ -67,6 +67,8 @@ const els = {
   cameraModal: document.getElementById('camera-modal'),
   cameraVideo: document.getElementById('camera-video'),
   cameraStatus: document.getElementById('camera-status'),
+  scanGuide: document.getElementById('scan-guide'),
+  btnCameraLabel: document.getElementById('btn-camera-label'),
   updateStatusText: document.getElementById('update-status-text'),
   updateCurrentVersion: document.getElementById('update-current-version'),
   btnDownloadApk: document.getElementById('btn-download-apk'),
@@ -471,7 +473,7 @@ async function exportFile(content, filename, mimeType) {
       await share.share({
         title: 'Exportar Auditoria ColetorPro',
         url: result.uri,
-        dialogTitle: 'tage arquivo de auditoria',
+        dialogTitle: 'Compartilhar arquivo de auditoria',
       });
       return;
     } catch (err) {
@@ -742,11 +744,45 @@ function bindEvents() {
     updateFardoTotalLabel();
   });
 
-  // Câmera
+let scanMode = localStorage.getItem('rsdev_scan_mode') || 'all';
+if (!['all', 'barcode', 'qr'].includes(scanMode)) scanMode = 'all';
+
+function applyScanMode(mode) {
+  scanMode = ['all', 'barcode', 'qr'].includes(mode) ? mode : 'all';
+  localStorage.setItem('rsdev_scan_mode', scanMode);
+
+  document.querySelectorAll('[data-scan-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.scanMode === scanMode);
+  });
+
+  if (els.scanGuide) {
+    els.scanGuide.dataset.mode = scanMode;
+  }
+
+  if (els.btnCameraLabel) {
+    els.btnCameraLabel.textContent =
+      scanMode === 'barcode'
+        ? 'Ler Código de Barras'
+        : scanMode === 'qr'
+          ? 'Ler QR Code'
+          : 'Ler Barras / QR Code';
+  }
+}
+
+  // Câmera e seletor de modo de leitura
+  applyScanMode(scanMode);
+  document.querySelectorAll('[data-scan-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyScanMode(btn.dataset.scanMode);
+    });
+  });
+
   document.getElementById('btn-camera-scan').addEventListener('click', async () => {
     stopCameraFn = await scanWithCamera({
       videoEl: els.cameraVideo,
       modalEl: els.cameraModal,
+      mode: scanMode,
+      getMode: () => scanMode,
       onStatus: (msg) => {
         els.cameraStatus.textContent = msg;
         showToast(msg);
@@ -1177,6 +1213,8 @@ async function checkPostUpdatePopup() {
         `Versão anterior: <strong>v${escapeHtml(prevVersion)}</strong> → ` +
         `Nova versão: <strong>v${escapeHtml(APP_VERSION)}</strong><br><br>` +
         `<strong>O que foi atualizado:</strong><br>${escapeHtml(notes)}`;
+      els.updatedModal.classList.remove('hidden');
+    }
     notifySystem('RSDev • Sistema Atualizado', `Atualizado para v${APP_VERSION}: ${notes}`);
     localStorage.removeItem('rsdev_pending_update_notes');
   }

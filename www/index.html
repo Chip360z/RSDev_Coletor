@@ -122,8 +122,14 @@
             </label>
           </div>
 
+          <div class="scan-mode-bar" role="group" aria-label="Tipo de leitura">
+            <button type="button" class="scan-mode-btn active" data-scan-mode="all">Barras + QR</button>
+            <button type="button" class="scan-mode-btn" data-scan-mode="barcode">Código de Barras</button>
+            <button type="button" class="scan-mode-btn" data-scan-mode="qr">QR Code</button>
+          </div>
+
           <button type="button" id="btn-camera-scan" class="btn btn-accent btn-block btn-camera">
-            <span class="icon">📷</span> Ler Barras / QR Code
+            <span class="icon">📷</span> <span id="btn-camera-label">Ler Barras / QR Code</span>
           </button>
         </div>
 
@@ -268,59 +274,66 @@
         <span>Sincronizar</span>
       </button>
     </nav>
-  </div>
 
-  <!-- Overlay para câmera Web (fallback quando não estiver no APK ML Kit) -->
-  <div id="camera-modal" class="modal hidden">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Scanner (Barras / QR Code)</h3>
-        <button type="button" id="btn-close-camera" class="btn btn-ghost btn-sm">Fechar</button>
-      </div>
-      <div class="video-wrapper">
-        <video id="camera-video" playsinline autoplay muted></video>
-        <div class="scan-guide"></div>
-      </div>
-      <p id="camera-status" class="help-text text-center">Aponte a câmera para o código de barras ou QR Code</p>
-    </div>
-  </div>
-
-  <!-- Toast de feedback -->
-  <div id="toast" class="toast hidden"></div>
-
-  <!-- Modal de atualização disponível -->
-  <div id="update-modal" class="modal hidden">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Nova Atualização Disponível</h3>
-        <button type="button" id="btn-close-update" class="btn btn-ghost btn-sm">Depois</button>
-      </div>
-      <p class="help-text" id="update-modal-info"></p>
-      <div id="update-progress-wrap" class="progress-wrap hidden">
-        <div class="progress-track">
-          <div id="update-progress-bar" class="progress-fill" style="width: 0%"></div>
+    <!-- Overlay para câmera Web (fallback quando não estiver no APK ML Kit) -->
+    <div id="camera-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Scanner (Barras / QR Code)</h3>
+          <button type="button" id="btn-close-camera" class="btn btn-ghost btn-sm">Fechar</button>
         </div>
-        <div id="update-progress-text" class="progress-label">Preparando atualização... 0%</div>
-      </div>
-      <div class="btn-grid mt-sm">
-        <button type="button" id="btn-modal-download" class="btn btn-accent">Atualizar Agora</button>
+        <div class="scan-mode-bar modal-scan-mode" role="group" aria-label="Modo do leitor">
+          <button type="button" class="scan-mode-btn active" data-scan-mode="all">Barras + QR</button>
+          <button type="button" class="scan-mode-btn" data-scan-mode="barcode">Código de Barras</button>
+          <button type="button" class="scan-mode-btn" data-scan-mode="qr">QR Code</button>
+        </div>
+        <div class="video-wrapper">
+          <video id="camera-video" playsinline autoplay muted></video>
+          <div id="scan-guide" class="scan-guide" data-mode="all">
+            <span class="scan-laser"></span>
+          </div>
+        </div>
+        <p id="camera-status" class="help-text text-center">Aponte a câmera para o código de barras ou QR Code</p>
       </div>
     </div>
-  </div>
 
-  <!-- Modal de confirmação pós-atualização da empresa -->
-  <div id="updated-modal" class="modal hidden">
-    <div class="modal-content">
-      <div class="modal-header">
-        <div class="brand-wrap">
-          <img src="assets/rsdsta atualizando o projeto g" alt="RSDev" class="brand-logo" />
-          <h3>RSDev • Sistema Atualizado</h3>
+    <!-- Toast de feedback -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Modal de atualização disponível -->
+    <div id="update-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Nova Atualização Disponível</h3>
+          <button type="button" id="btn-close-update" class="btn btn-ghost btn-sm">Depois</button>
         </div>
-        <button type="button" id="btn-close-updated" class="btn btn-ghost btn-sm">OK</button>
+        <p class="help-text" id="update-modal-info"></p>
+        <div id="update-progress-wrap" class="progress-wrap hidden">
+          <div class="progress-track">
+            <div id="update-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="update-progress-text" class="progress-label">Preparando atualização... 0%</div>
+        </div>
+        <div class="btn-grid mt-sm">
+          <button type="button" id="btn-modal-download" class="btn btn-accent">Atualizar Agora</button>
+        </div>
       </div>
-      <p class="help-text" id="updated-modal-info"></p>
-      <div class="btn-grid mt-sm">
-        <button type="button" id="btn-confirm-updated" class="btn btn-primary">Continuar</button>
+    </div>
+
+    <!-- Modal de confirmação pós-atualização da empresa -->
+    <div id="updated-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="brand-wrap">
+            <img src="assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
+            <h3>RSDev • Sistema Atualizado</h3>
+          </div>
+          <button type="button" id="btn-close-updated" class="btn btn-ghost btn-sm">OK</button>
+        </div>
+        <p class="help-text" id="updated-modal-info"></p>
+        <div class="btn-grid mt-sm">
+          <button type="button" id="btn-confirm-updated" class="btn btn-primary">Continuar</button>
+        </div>
       </div>
     </div>
   </div>

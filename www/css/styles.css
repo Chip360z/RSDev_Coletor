@@ -879,14 +879,82 @@ html, body {
   object-fit: cover;
 }
 
+.scan-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.modal-scan-mode {
+  margin-bottom: 10px;
+}
+
+.scan-mode-btn {
+  background: var(--bg);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.scan-mode-btn.active {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent);
+  color: #34d399;
+}
+
 .scan-guide {
   position: absolute;
-  left: 12%;
-  right: 12%;
+  left: 50%;
   top: 50%;
+  transform: translate(-50%, -50%);
+  width: 78%;
+  height: 48%;
+  border: 2px solid rgba(16, 185, 129, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42), 0 0 14px rgba(16, 185, 129, 0.35);
+  overflow: hidden;
+  pointer-events: none;
+  transition: width 0.2s ease, height 0.2s ease;
+}
+
+.scan-guide[data-mode="barcode"] {
+  width: 86%;
+  height: 30%;
+}
+
+.scan-guide[data-mode="qr"] {
+  width: 56%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+.scan-laser {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 12%;
   height: 2px;
-  background: rgba(239, 68, 68, 0.85);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  background: linear-gradient(90deg, transparent, #34d399, #10b981, #34d399, transparent);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.95);
+  animation: scanLaser 2.2s ease-in-out infinite;
+}
+
+@keyframes scanLaser {
+  0%, 100% {
+    top: 12%;
+  }
+  50% {
+    top: 86%;
+  }
 }
 
 /* Toast */
