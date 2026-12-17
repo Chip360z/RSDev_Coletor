@@ -141,29 +141,12 @@
       <div class="brand">
         <img src="/assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
         <div>
-          <h1>RSDev • ColetorPro Desktop <span id="desktop-version" class="version-pill">v1.0.0</span></h1>
+          <h1>RSDev • ColetorPro Desktop <span id="desktop-version" class="version-pill">v1.0.22</span></h1>
           <p>Central de recebimento do coletor e cadastro de funcionários</p>
         </div>
       </div>
       <div id="server-info" class="server-badge">Servidor Wi-Fi ativo</div>
     </header>
-
-    <div id="update-banner" class="update-banner">
-      <div style="flex: 1; min-width: 240px;">
-        <strong id="update-title">Sistema atualizado</strong>
-        <div id="update-notes" style="color: var(--muted); font-size: 0.84rem; margin-top: 2px;">Carregando informações da versão...</div>
-        <div id="desktop-progress-wrap" class="desktop-progress-wrap hidden">
-          <div class="desktop-progress-track">
-            <div id="desktop-progress-fill" class="desktop-progress-fill"></div>
-          </div>
-          <div id="desktop-progress-label" class="desktop-progress-label">Verificando atualização... 0%</div>
-        </div>
-      </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button class="btn btn-secondary btn-sm" id="btn-check-desktop-update">Verificar Atualização</button>
-        <a id="btn-desktop-apk" class="btn btn-accent btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:none;">Baixar APK Novo</a>
-      </div>
-    </div>
 
     <div id="desktop-toast" class="desktop-toast hidden"></div>
 
@@ -193,7 +176,10 @@
           <button class="btn btn-secondary btn-sm" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">OK</button>
         </div>
         <p id="desktop-updated-info" style="color:var(--muted); font-size:0.9rem; line-height:1.45; margin-bottom:14px;"></p>
-        <button class="btn btn-accent" style="width:100%;" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">Continuar</button>
+        <div style="display:flex; gap:8px;">
+          <a id="btn-desktop-apk" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; flex:1; text-align:center; display:none;">Baixar APK</a>
+          <button class="btn btn-accent" style="flex:1;" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">Continuar</button>
+        </div>
       </div>
     </div>
 
@@ -356,12 +342,12 @@
     function renderAll() {
       const ips = (desktopData.serverIps || []).map((ip) => `http://${ip}:${desktopData.port}`).join(' • ');
       document.getElementById('server-info').textContent = ips ? `Conectar Celular: ${ips}` : `Porta ${desktopData.port}`;
-      if (desktopData.appVersion) {
-        document.getElementById('desktop-version').textContent = `v${desktopData.appVersion}`;
-      }
-      if (desktopData.versionNotes) {
-        document.getElementById('update-notes').textContent = `Versão atual v${desktopData.appVersion || '1.0.0'} • ${desktopData.versionNotes}`;
-      }
+      const savedVer = localStorage.getItem('rsdev_desktop_last_ver');
+      const baseVer = desktopData.appVersion || '1.0.22';
+      const displayVer = savedVer && compareVersions(savedVer, baseVer) > 0
+        ? savedVer
+        : baseVer;
+      document.getElementById('desktop-version').textContent = `v${displayVer}`;
 
       const latest = desktopData.audits[0];
       const latestItems = latest ? latest.itens || [] : [];
@@ -559,67 +545,80 @@
       modal.classList.add('hidden');
     }
 
-    async function checkDesktopUpdate(manual = false) {
-      const localVer = desktopData.appVersion || '1.0.0';
-      const localNotes = desktopData.versionNotes || 'Sistema em dia';
-      const banner = document.getElementById('update-banner');
-      const title = document.getElementById('update-title');
-      const notes = document.getElementById('update-notes');
+    async function checkDesktopUpdate() {
+      const localVer = desktopData.appVersion || '1.0.22';
+      const lastTrackedVer = localStorage.getItem('rsdev_desktop_last_ver') || localVer;
       const btnApk = document.getElementById('btn-desktop-apk');
 
-      if (manual) {
-        await runDesktopProgressBar('Verificando atualização no GitHub...');
-      }
-
       try {
-        const res = await fetch(`https://raw.githubusercontent.com/Chip360z/RSDev_Coletor/main/www/version.json?t=${Date.now()}`, { cache: 'no-store' });
-        const remote = res.ok ? await res.json() : null;
-        const lastNotifiedVer = localStorage.getItem('rsdev_desktop_last_ver');
-
-        if (remote?.version && compareVersions(remote.version, localVer) > 0) {
-          banner.classList.add('has-new');
-          title.textContent = `Nova atualização disponível: v${remote.version}`;
-          notes.textContent = `Instalada: v${localVer} • Novidades: ${remote.notes || 'Nova versão disponível'}`;
-          btnApk.href = remote.apkUrl || desktopData.apkUrl || '#';
-          btnApk.style.display = 'inline-block';
-
-          if (manual || lastNotifiedVer !== remote.version) {
-            await runDesktopModalUpdateProgress(remote.version);
-            localStorage.setItem('rsdev_desktop_last_ver', remote.version);
-            notifyDesktopSystem(
-              `RSDev • Nova Atualização v${remote.version}`,
-              remote.notes || 'Nova atualização disponível.',
-              `Nova versão disponível no GitHub: <strong>v${remote.version}</strong> (Atual: <strong>v${localVer}</strong>)<br><br><strong>O que foi atualizado:</strong><br>${remote.notes || 'Melhorias no sistema.'}`
-            );
+        let remote = null;
+        try {
+          const res = await fetch(`https://raw.githubusercontent.com/Chip360z/RSDev_Coletor/main/www/version.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) remote = await res.json();
+        } catch {
+          // Tenta fallback pela API de Releases do GitHub
+        }
+        if (!remote?.version) {
+          const relRes = await fetch('https://api.github.com/repos/Chip360z/RSDev_Coletor/releases/latest', { cache: 'no-store' });
+          if (relRes.ok) {
+            const rel = await relRes.json();
+            remote = {
+              version: String(rel.tag_name || '').replace(/^v/i, ''),
+              notes: rel.name || rel.body || 'Nova versão disponível',
+              apkUrl: (rel.assets || []).find((a) => /\.apk$/i.test(a.name))?.browser_download_url || desktopData.apkUrl,
+            };
           }
+        }
+        if (!remote?.version) return;
+
+        if (compareVersions(remote.version, lastTrackedVer) > 0) {
+          await runDesktopModalUpdateProgress(remote.version);
+          localStorage.setItem('rsdev_desktop_last_ver', remote.version);
+          document.getElementById('desktop-version').textContent = `v${remote.version}`;
+          if (remote.apkUrl) {
+            btnApk.href = remote.apkUrl;
+            btnApk.style.display = 'inline-block';
+          }
+          notifyDesktopSystem(
+            `RSDev • Atualizado para v${remote.version}`,
+            remote.notes || 'Nova versão do sistema aplicada.',
+            `O sistema foi atualizado automaticamente para a versão <strong>v${remote.version}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${remote.notes || 'Melhorias e correções no sistema.'}`
+          );
           return;
         }
       } catch {
-        // Segue com informações locais
+        // Sem internet no momento
       }
 
-      banner.classList.remove('has-new');
-      title.textContent = `Sistema atualizado (v${localVer})`;
-      notes.textContent = `O que há nesta versão: ${localNotes}`;
-      btnApk.style.display = 'none';
-
-      const prevDesktopVer = localStorage.getItem('rsdev_desktop_last_ver');
-      if (manual || (prevDesktopVer && compareVersions(localVer, prevDesktopVer) > 0)) {
+      if (compareVersions(localVer, lastTrackedVer) > 0) {
         await runDesktopModalUpdateProgress(localVer);
+        localStorage.setItem('rsdev_desktop_last_ver', localVer);
+        document.getElementById('desktop-version').textContent = `v${localVer}`;
         notifyDesktopSystem(
-          `RSDev • Sistema Atualizado (v${localVer})`,
-          localNotes,
-          `Sistema atualizado para <strong>v${localVer}</strong>!<br><br><strong>Informações da atualização:</strong><br>${localNotes}`
+          `RSDev • Atualizado para v${localVer}`,
+          desktopData.versionNotes || 'Sistema atualizado.',
+          `O sistema foi atualizado para a versão <strong>v${localVer}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${desktopData.versionNotes || 'Melhorias no sistema.'}`
         );
+      } else {
+        localStorage.setItem('rsdev_desktop_last_ver', lastTrackedVer);
       }
-      localStorage.setItem('rsdev_desktop_last_ver', localVer);
     }
 
-    document.getElementById('btn-check-desktop-update').addEventListener('click', () => checkDesktopUpdate(true));
+    loadData().then(() => checkDesktopUpdate());
+    setInterval(loadData, 5000);
+    setInterval(() => checkDesktopUpdate(), 30000);
 
-    loadData().then(() => checkDesktopUpdate(false));
-    setInterval(loadData, 3000);
-    setInterval(() => checkDesktopUpdate(false), 60000);
+    try {
+      const evtSource = new EventSource('/api/desktop/events');
+      evtSource.addEventListener('audit-received', (e) => {
+        const info = JSON.parse(e.data || '{}');
+        loadData();
+        const opTxt = info.operador?.nome ? ` por ${info.operador.nome}` : '';
+        showDesktopToast(`Sincronizado pelo celular${opTxt}: ${info.totalItens || 0} itens`);
+      });
+    } catch {
+      // Fallback para polling de 5s
+    }
   </script>
 </body>
 </html>

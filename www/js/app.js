@@ -628,6 +628,10 @@ async function probeServerUrl(url, timeoutMs = 420) {
 function setConnectedServer(url) {
   state.serverUrl = String(url || '').trim().replace(/\/+$/, '');
   saveServerUrl(state.serverUrl);
+  if (state.serverUrl) {
+    state.autoSync = true;
+    saveAutoSync(true);
+  }
   serverConnected = Boolean(state.serverUrl);
   updateOnlineBadge();
   if (els.wifiConnectedInfo) {

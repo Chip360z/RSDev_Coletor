@@ -31,6 +31,19 @@ function readSystemVersion() {
   return { version, notes, apkUrl };
 }
 
+const sseClients = new Set();
+
+function broadcastDesktopEvent(type, payload = {}) {
+  const msg = `event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const client of sseClients) {
+    try {
+      client.write(msg);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
 function ensureDb() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -128,6 +141,26 @@ const server = http.createServer(async (req, res) => {
   const pathname = reqUrl.pathname;
 
   try {
+    // Ping rápido para o coletor detectar o servidor
+    if (req.method === 'GET' && pathname === '/api/auditoria/ping') {
+      sendJson(res, 200, { ok: true, service: 'RSDev-ColetorPro-Desktop' });
+      return;
+    }
+
+    // Stream em tempo real (SSE) para atualizar o Desktop assim que o celular sincronizar
+    if (req.method === 'GET' && pathname === '/api/desktop/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.write('event: connected\ndata: {}\n\n');
+      sseClients.add(res);
+      req.on('close', () => sseClients.delete(res));
+      return;
+    }
+
     // Endpoint usado pelo Coletor Mobile para baixar carga e detectar o servidor
     if (req.method === 'GET' && pathname === '/api/auditoria/carga') {
       const db = readDb();
@@ -148,6 +181,12 @@ const server = http.createServer(async (req, res) => {
       };
       db.audits = [entry, ...(db.audits || [])].slice(0, 50);
       writeDb(db);
+      broadcastDesktopEvent('audit-received', {
+        id: entry.id,
+        totalItens: entry.totalItens,
+        operador: entry.operador,
+        sentAt: entry.sentAt,
+      });
       sendJson(res, 200, { ok: true, id: entry.id, received: entry.totalItens });
       return;
     }
