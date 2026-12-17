@@ -292,6 +292,27 @@
 
       <!-- ABA 4: SINCRONIZAR / EXPORTAR -->
       <section id="tab-sync" class="tab-panel">
+        <div id="sync-dev-gate" class="card">
+          <h2>🔒 Área Restrita • Somente Dev</h2>
+          <p class="help-text">Digite a senha do Desenvolvedor para acessar a aba Sincronizar.</p>
+          <div class="scan-row">
+            <label for="sync-dev-gate-pin" class="field-label">Senha Dev</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="sync-dev-gate-pin" class="input" placeholder="Senha oculta" autocomplete="off" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="sync-dev-gate-pin" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+          </div>
+          <p id="sync-dev-gate-error" class="help-text hidden" style="color:#f87171;"></p>
+          <button type="button" id="btn-sync-dev-unlock" class="btn btn-accent btn-block mt-sm">Desbloquear Sincronizar</button>
+        </div>
+
+        <div id="sync-tab-content" class="hidden">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="help-text" style="margin:0; color:#34d399; font-weight:600;">🔓 Aba Sincronizar (Modo Dev)</span>
+            <button type="button" id="btn-sync-dev-lock" class="btn btn-ghost btn-sm">🔒 Bloquear</button>
+          </div>
+        </div>
         <div class="card">
           <h2>Exportar Auditoria</h2>
           <p class="help-text">Gere o arquivo com todos os itens conferidos e divergências para importar no sistema.</p>
@@ -417,6 +438,7 @@
               <span>Sempre Atual</span>
             </div>
           </div>
+        </div>
         </div>
       </section>
     </main>

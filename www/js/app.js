@@ -625,6 +625,16 @@ function appendSyncLog(msg) {
 }
 
 async function detectLocalSubnet() {
+  const wifiPlugin = window.Capacitor?.Plugins?.WifiConnect;
+  if (wifiPlugin?.getWifiStatus) {
+    try {
+      const st = await wifiPlugin.getWifiStatus();
+      const ipMatch = String(st?.localIp || '').match(/^(\d+\.\d+\.\d+)\.\d+$/);
+      if (ipMatch) return ipMatch[1];
+    } catch {
+      // segue para fallback WebRTC
+    }
+  }
   if (typeof RTCPeerConnection === 'undefined') return null;
   return new Promise((resolve) => {
     let resolved = false;
@@ -1489,6 +1499,39 @@ function renderHortifrutiSuggestions(query) {
     showToast('Área Dev bloqueada.');
   });
 
+  const syncDevGate = document.getElementById('sync-dev-gate');
+  const syncTabContent = document.getElementById('sync-tab-content');
+  const syncDevGatePin = document.getElementById('sync-dev-gate-pin');
+  const syncDevGateErr = document.getElementById('sync-dev-gate-error');
+
+  document.getElementById('btn-sync-dev-unlock')?.addEventListener('click', () => {
+    const typed = (syncDevGatePin?.value || '').trim();
+    const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'rsdev2026';
+    if (typed !== expectedDevPin) {
+      if (syncDevGateErr) {
+        syncDevGateErr.textContent = 'Senha Dev incorreta. Acesso negado.';
+        syncDevGateErr.classList.remove('hidden');
+      }
+      return;
+    }
+    syncDevGateErr?.classList.add('hidden');
+    if (syncDevGatePin) syncDevGatePin.value = '';
+    syncDevGate?.classList.add('hidden');
+    syncTabContent?.classList.remove('hidden');
+    showToast('Aba Sincronizar desbloqueada para o Dev.');
+  });
+
+  document.getElementById('btn-sync-dev-lock')?.addEventListener('click', () => {
+    syncTabContent?.classList.add('hidden');
+    syncDevGate?.classList.remove('hidden');
+    showToast('Aba Sincronizar bloqueada.');
+  });
+
+  els.btnMobileLogout?.addEventListener('click', () => {
+    syncTabContent?.classList.add('hidden');
+    syncDevGate?.classList.remove('hidden');
+  });
+
   const btnWifiNearby = document.getElementById('btn-wifi-nearby');
   const wifiNearbyList = document.getElementById('wifi-nearby-list');
   const wifiPasswordBox = document.getElementById('wifi-password-box');
@@ -1556,8 +1599,13 @@ function renderHortifrutiSuggestions(query) {
       appendSyncLog(`Wi-Fi "${selectedWifiSsid}" conectado. Procurando servidor Desktop...`);
       await scanWifiNetwork();
     } catch (err) {
-      showToast(err?.message || 'Não foi possível conectar na rede Wi-Fi.');
-      appendSyncLog(`Erro Wi-Fi: ${err?.message || 'Falha na conexão'}`);
+      const msg = err?.message || 'Não foi possível conectar na rede Wi-Fi.';
+      showToast(msg);
+      appendSyncLog(`Erro Wi-Fi: ${msg}`);
+      if (typeof wifiPlugin.openWifiSettings === 'function') {
+        appendSyncLog('Abrindo configurações de Wi-Fi do aparelho para conexão...');
+        wifiPlugin.openWifiSettings().catch(() => {});
+      }
     }
   });
 
@@ -1590,6 +1638,11 @@ function renderHortifrutiSuggestions(query) {
   });
 
   document.getElementById('btn-sync-pull').addEventListener('click', async () => {
+    if (!navigator.onLine) {
+      showToast('Restrição: conecte o celular a uma rede Wi-Fi para ficar online.');
+      appendSyncLog('Restrição offline: conecte ao Wi-Fi para baixar a carga.');
+      return;
+    }
     const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
     if (!base) {
       showToast('Clique em Procurar Servidor na Rede Wi-Fi primeiro.');
