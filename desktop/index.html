@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/svg+xml" href="/assets/rsdev-logo.svg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='%230b1222' stroke='url(%23g)' stroke-width='3.2'/%3E%3Ccircle cx='49' cy='15' r='2.8' fill='%2310b981'/%3E%3Cpath d='M18 24 L11 32 L18 40' fill='none' stroke='%2310b981' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ctext x='32' y='38' font-family='Arial,sans-serif' font-size='17' font-weight='800' fill='%23fff' text-anchor='middle'%3ERS%3C/text%3E%3Cpath d='M46 24 L53 32 L46 40' fill='none' stroke='%230ea5e9' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='23' y='45' width='18' height='3' rx='1.5' fill='url(%23g)'/%3E%3C/svg%3E" />
   <title>RSDev • ColetorPro Desktop</title>
   <style>
     :root {
@@ -119,74 +119,205 @@
     }
     .desktop-progress-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     .desktop-toast {
-      position: fixed; bottom: 20px; right: 20px; z-index: 200;
+      position: fixed; bottom: 20px; right: 20px; z-index: 360;
       background: #020617; color: #fff; border: 1px solid var(--accent);
       padding: 12px 18px; border-radius: 12px; font-size: 0.88rem;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); max-width: 380px;
     }
     .desktop-modal {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); z-index: 250;
+      backdrop-filter: blur(5px);
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
     .desktop-modal-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-      max-width: 440px; width: 100%; padding: 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      max-width: 440px; width: 100%; padding: 20px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65);
     }
+    .update-status-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(14, 165, 233, 0.14));
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .update-status-banner strong {
+      color: #34d399; font-size: 0.85rem; letter-spacing: 0.03em;
+    }
+    .pw-meter { margin-top: 6px; }
+    .pw-track {
+      width: 100%; height: 6px; background: var(--bg); border-radius: 999px;
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .pw-fill { height: 100%; width: 0%; transition: width 0.2s ease, background-color 0.2s ease; }
+    .pw-label { font-size: 0.74rem; color: var(--muted); margin-top: 3px; display: block; }
+    .pw-input-wrap { position: relative; display: flex; align-items: center; }
+    .pw-input-wrap input { padding-right: 38px; }
+    .pw-toggle-btn {
+      position: absolute; right: 8px; background: transparent; border: none;
+      color: var(--muted); font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1;
+    }
+    .security-seals {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px;
+    }
+    .seal-badge {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 8px 6px; border-radius: 10px; background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.68rem; line-height: 1.2;
+    }
+    .seal-badge strong { color: #f8fafc; font-size: 0.7rem; margin-top: 4px; letter-spacing: 0.02em; }
+    .seal-badge span { color: var(--muted); font-size: 0.62rem; margin-top: 2px; }
+    .seal-badge.seal-cyan { border-color: rgba(14, 165, 233, 0.35); }
+    .seal-badge.seal-blue { border-color: rgba(59, 130, 246, 0.35); }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div id="desktop-login-screen" class="desktop-modal" style="background: var(--bg); z-index: 300;">
+    <div class="desktop-modal-card" style="max-width: 390px;">
+      <div style="text-align:center; margin-bottom:16px;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="56" height="56" style="border-radius:14px; margin-bottom:8px;" aria-label="RSDev">
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1222" stroke="#10b981" stroke-width="3.2" />
+          <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+          <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">RS</text>
+          <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+        </svg>
+        <h2 style="margin:0; font-size:1.2rem;">RSDev • Acesso Desktop</h2>
+        <p style="color:var(--muted); font-size:0.84rem; margin-top:4px;">Entre com sua conta ou cadastre um novo acesso.</p>
+      </div>
+      <div id="desktop-auth-tabs" class="tabs" style="margin-bottom:12px; display:grid; grid-template-columns:1fr 1fr;">
+        <button type="button" class="tab-btn active" data-auth-tab="login">Entrar</button>
+        <button type="button" class="tab-btn" data-auth-tab="register">Cadastrar</button>
+      </div>
+      <form id="desktop-login-form" style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label for="dl-user">Usuário, CPF ou Matrícula</label>
+          <input type="text" id="dl-user" placeholder="Ex: admin, CPF ou 001" autocomplete="username" required />
+        </div>
+        <div>
+          <label for="dl-pin">Senha / PIN</label>
+          <div class="pw-input-wrap">
+            <input type="password" id="dl-pin" placeholder="Digite sua senha" autocomplete="current-password" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="dl-pin" title="Mostrar/ocultar senha">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-accent" style="width:100%; margin-top:4px;">Entrar no Sistema</button>
+        <button type="button" id="btn-desktop-open-recovery" class="btn btn-secondary btn-sm" style="width:100%;">Esqueci minha senha / Recuperar</button>
+        <p id="dl-error" style="color:#f87171; font-size:0.84rem; text-align:center; display:none;"></p>
+      </form>
+      <div id="desktop-recovery-form" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <div id="drec-step-doc" style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label for="drec-doc">Recuperação de Senha • CPF ou Matrícula</label>
+            <input type="text" id="drec-doc" placeholder="Digite seu CPF ou Matrícula" autocomplete="off" />
+          </div>
+          <button type="button" id="btn-drec-check" class="btn" style="width:100%;">Verificar Cadastro</button>
+        </div>
+        <div id="drec-step-reset" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <p id="drec-emp-label" style="color:#34d399; font-size:0.86rem; font-weight:600; margin:0;"></p>
+          <div>
+            <label for="drec-new-pin">Nova Senha / PIN</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="drec-new-pin" placeholder="Digite a nova senha" autocomplete="new-password" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="drec-new-pin" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+            <div class="pw-meter">
+              <div class="pw-track"><div id="drec-pw-fill" class="pw-fill"></div></div>
+              <span id="drec-pw-label" class="pw-label">Força da senha: -</span>
+            </div>
+          </div>
+          <button type="button" id="btn-drec-save" class="btn btn-accent" style="width:100%;">Alterar Senha</button>
+        </div>
+        <p id="drec-msg" style="font-size:0.84rem; text-align:center; display:none;"></p>
+        <button type="button" id="btn-drec-back" class="btn btn-secondary btn-sm" style="width:100%;">Voltar ao Login</button>
+      </div>
+      <form id="desktop-register-form" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label for="dr-name">Nome completo</label>
+          <input type="text" id="dr-name" placeholder="Ex: Maria Souza" required />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label for="dr-cpf">CPF (11 dígitos)</label>
+            <input type="text" id="dr-cpf" maxlength="14" placeholder="123.456.789-00" />
+          </div>
+          <div>
+            <label for="dr-mat">Matrícula</label>
+            <input type="text" id="dr-mat" placeholder="Ex: 002" />
+          </div>
+        </div>
+        <div>
+          <label for="dr-role">Cargo / Setor</label>
+          <input type="text" id="dr-role" placeholder="Ex: Conferente" />
+        </div>
+        <div>
+          <label for="dr-pin">Senha / PIN</label>
+          <div class="pw-input-wrap">
+            <input type="password" id="dr-pin" placeholder="Crie uma senha forte" autocomplete="new-password" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="dr-pin" title="Mostrar/ocultar senha">👁️</button>
+          </div>
+          <div class="pw-meter">
+            <div class="pw-track"><div id="dr-pw-fill" class="pw-fill"></div></div>
+            <span id="dr-pw-label" class="pw-label">Força da senha: -</span>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-accent" style="width:100%; margin-top:4px;">Criar Cadastro</button>
+        <p id="dr-msg" style="font-size:0.84rem; text-align:center; display:none;"></p>
+      </form>
+      <div class="security-seals" aria-label="Selos de segurança RSDev">
+        <div class="seal-badge">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.5 12 22.8C16.6 21.5 20 16.8 20 11.5V5.5L12 2Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="1.8"/><path d="M9 12.2L11 14.2L15.5 9.7" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <strong>100% SEGURO</strong>
+          <span>Ambiente Protegido</span>
+        </div>
+        <div class="seal-badge seal-cyan">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="#38bdf8" stroke-width="1.6"/><path d="M12 3V6M12 18V21M3 12H6M18 12H21" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <strong>MONITORADO 24H</strong>
+          <span>Vigilância Contínua</span>
+        </div>
+        <div class="seal-badge seal-blue">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6" stroke-width="1.8"/><path d="M16 9A5 5 0 0 0 7.5 10.5M8 15A5 5 0 0 0 16.5 13.5" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/><path d="M16 6.5V9.5H13M8 17.5V14.5H11" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <strong>ATUALIZADO</strong>
+          <span>Sistema Sempre Atual</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="desktop-app" class="container hidden">
     <header>
       <div class="brand">
-        <img src="/assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
+        <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="42" height="42" aria-label="RSDev">
+          <defs>
+            <linearGradient id="rsGradHdr" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10b981" />
+              <stop offset="100%" stop-color="#0ea5e9" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1222" stroke="url(#rsGradHdr)" stroke-width="3.2" />
+          <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+          <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">RS</text>
+          <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="23" y="45" width="18" height="3" rx="1.5" fill="url(#rsGradHdr)" />
+        </svg>
         <div>
           <h1>RSDev • ColetorPro Desktop <span id="desktop-version" class="version-pill">v1.0.22</span></h1>
           <p>Central de recebimento do coletor e cadastro de funcionários</p>
         </div>
       </div>
-      <div id="server-info" class="server-badge">Servidor Wi-Fi ativo</div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <a href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;">📱 Abrir Coletor no PC</a>
+        <div id="server-info" class="server-badge">Servidor Wi-Fi ativo</div>
+        <button id="btn-desktop-logout" class="btn btn-secondary btn-sm">Sair</button>
+      </div>
     </header>
-
-    <div id="desktop-toast" class="desktop-toast hidden"></div>
-
-    <div id="desktop-updating-modal" class="desktop-modal hidden">
-      <div class="desktop-modal-card">
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
-          <img src="/assets/rsdev-logo.svg" alt="RSDev" style="width:36px; height:36px; border-radius:8px;" />
-          <div>
-            <h2 style="margin:0; font-size:1.05rem;">RSDev • Atualizando o Sistema</h2>
-            <p id="desktop-updating-subtitle" style="margin:2px 0 0; color:var(--muted); font-size:0.84rem;">Preparando nova versão...</p>
-          </div>
-        </div>
-        <div class="desktop-progress-track">
-          <div id="desktop-modal-progress-fill" class="desktop-progress-fill"></div>
-        </div>
-        <div id="desktop-modal-progress-label" class="desktop-progress-label" style="margin-top:8px;">Conectando ao GitHub... 0%</div>
-      </div>
-    </div>
-
-    <div id="desktop-updated-modal" class="desktop-modal hidden">
-      <div class="desktop-modal-card">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <img src="/assets/rsdev-logo.svg" alt="RSDev" style="width:34px; height:34px; border-radius:8px;" />
-            <h2 style="margin:0; font-size:1.05rem;">RSDev • Atualização do Sistema</h2>
-          </div>
-          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">OK</button>
-        </div>
-        <p id="desktop-updated-info" style="color:var(--muted); font-size:0.9rem; line-height:1.45; margin-bottom:14px;"></p>
-        <div style="display:flex; gap:8px;">
-          <a id="btn-desktop-apk" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; flex:1; text-align:center; display:none;">Baixar APK</a>
-          <button class="btn btn-accent" style="flex:1;" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">Continuar</button>
-        </div>
-      </div>
-    </div>
 
     <section class="stats">
       <div class="stat-card" style="cursor:pointer;" onclick="selectCategoryFilter('all')"><span>Envios recebidos</span><strong id="st-audits">0</strong></div>
-      <div class="stat-card" style="cursor:pointer;" onclick="selectCategoryFilter('Alimentação')"><span>🍽️ Alimentação</span><strong id="st-food">0</strong></div>
       <div class="stat-card" style="cursor:pointer;" onclick="selectCategoryFilter('Seco')"><span>📦 Seco</span><strong id="st-dry">0</strong></div>
+      <div class="stat-card" style="cursor:pointer;" onclick="selectCategoryFilter('Hortifrúti')"><span>🥬 Hortifrúti</span><strong id="st-hf">0</strong></div>
       <div class="stat-card"><span>Divergências</span><strong id="st-divergent">0</strong></div>
       <div class="stat-card"><span>Funcionários ativos</span><strong id="st-employees">0</strong></div>
     </section>
@@ -201,7 +332,7 @@
       <div class="card">
         <div class="toolbar">
           <div>
-            <h2>Última Coleta Recebida</h2>
+            <h2>Coletas Separadas (Seco e Hortifrúti)</h2>
             <p id="last-sync-meta" style="color: var(--muted); font-size: 0.85rem;">Aguardando envio do coletor...</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center;">
@@ -211,12 +342,15 @@
         </div>
         <div class="tabs" id="cat-filters" style="margin-bottom: 10px;">
           <button type="button" class="cat-btn active" data-cat-filter="all">Todos</button>
-          <button type="button" class="cat-btn" data-cat-filter="Alimentação">🍽️ Alimentação</button>
           <button type="button" class="cat-btn" data-cat-filter="Seco">📦 Seco</button>
           <button type="button" class="cat-btn" data-cat-filter="Hortifrúti">🥬 Hortifrúti</button>
         </div>
-        <div id="cat-summary-bar" style="margin-bottom: 12px; padding: 9px 12px; border-radius: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); font-size: 0.86rem;">
-          Mostrando: <strong>Todos</strong>
+      </div>
+
+      <div id="seco-section" class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h2 style="margin:0;">📦 Produtos Secos</h2>
+          <div id="seco-summary-bar" style="font-size:0.85rem; color:var(--muted);">Itens: 0</div>
         </div>
         <div class="table-wrap">
           <table>
@@ -224,7 +358,6 @@
               <tr>
                 <th>Código</th>
                 <th>Descrição</th>
-                <th>Categoria</th>
                 <th>Setor / Empresa</th>
                 <th>Esperado</th>
                 <th>Contado</th>
@@ -232,10 +365,39 @@
                 <th>Saídas</th>
                 <th>Diferença</th>
                 <th>Status</th>
+                <th>Funcionário</th>
+                <th>Data / Horário</th>
               </tr>
             </thead>
-            <tbody id="audit-tbody">
-              <tr><td colspan="10" class="empty">Nenhuma coleta recebida ainda.</td></tr>
+            <tbody id="seco-tbody">
+              <tr><td colspan="11" class="empty">Nenhum produto seco coletado ainda.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="hf-section" class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h2 style="margin:0;">🥬 Hortifrúti (Frutas, Legumes e Folhas)</h2>
+          <div id="hf-summary-bar" style="font-size:0.85rem; color:var(--muted);">Itens: 0</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código / PLU</th>
+                <th>Produto</th>
+                <th>Bancada / Setor</th>
+                <th>Esperado</th>
+                <th>No Estoque</th>
+                <th>Diferença</th>
+                <th>Status</th>
+                <th>Funcionário</th>
+                <th>Data / Horário</th>
+              </tr>
+            </thead>
+            <tbody id="hf-tbody">
+              <tr><td colspan="9" class="empty">Nenhum item de hortifrúti coletado ainda.</td></tr>
             </tbody>
           </table>
         </div>
@@ -244,37 +406,13 @@
 
     <section id="tab-funcionarios" class="panel">
       <div class="card">
-        <h2>Cadastrar Funcionário para usar o Coletor</h2>
-        <form id="emp-form" class="form-grid">
-          <div>
-            <label for="emp-name">Nome completo</label>
-            <input type="text" id="emp-name" placeholder="Ex: João Silva" required />
-          </div>
-          <div>
-            <label for="emp-mat">Matrícula / Código</label>
-            <input type="text" id="emp-mat" placeholder="Ex: 001" />
-          </div>
-          <div>
-            <label for="emp-role">Cargo / Setor</label>
-            <input type="text" id="emp-role" placeholder="Ex: Conferente / Hortifrúti" />
-          </div>
-          <div>
-            <label for="emp-pin">PIN (4 dígitos - opcional)</label>
-            <input type="text" id="emp-pin" maxlength="6" placeholder="Ex: 1234" />
-          </div>
-          <div>
-            <button type="submit" class="btn btn-accent" style="width:100%;">+ Cadastrar</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Funcionários Cadastrados</h2>
+        <h2>Funcionários Cadastrados pelo Coletor</h2>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Matrícula</th>
+                <th>CPF</th>
                 <th>Nome</th>
                 <th>Cargo / Setor</th>
                 <th>PIN</th>
@@ -283,7 +421,7 @@
               </tr>
             </thead>
             <tbody id="emp-tbody">
-              <tr><td colspan="6" class="empty">Nenhum funcionário cadastrado.</td></tr>
+              <tr><td colspan="7" class="empty">Nenhum funcionário cadastrado.</td></tr>
             </tbody>
           </table>
         </div>
@@ -302,6 +440,79 @@
         </div>
       </div>
     </section>
+
+    <div class="security-seals" style="max-width: 560px; margin: 18px auto 6px;" aria-label="Selos de segurança RSDev">
+      <div class="seal-badge">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.5 12 22.8C16.6 21.5 20 16.8 20 11.5V5.5L12 2Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="1.8"/><path d="M9 12.2L11 14.2L15.5 9.7" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <strong>100% SEGURO</strong>
+        <span>Ambiente Protegido</span>
+      </div>
+      <div class="seal-badge seal-cyan">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="#38bdf8" stroke-width="1.6"/><path d="M12 3V6M12 18V21M3 12H6M18 12H21" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <strong>MONITORADO 24H</strong>
+        <span>Vigilância Contínua</span>
+      </div>
+      <div class="seal-badge seal-blue">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6" stroke-width="1.8"/><path d="M16 9A5 5 0 0 0 7.5 10.5M8 15A5 5 0 0 0 16.5 13.5" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/><path d="M16 6.5V9.5H13M8 17.5V14.5H11" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <strong>ATUALIZADO</strong>
+        <span>Sistema Sempre Atual</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="desktop-toast" class="desktop-toast hidden"></div>
+
+  <div id="desktop-updating-modal" class="desktop-modal hidden" style="z-index: 340;">
+    <div class="desktop-modal-card" style="border-color: rgba(14, 165, 233, 0.45);">
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="40" height="40" style="border-radius:10px; flex-shrink:0;" aria-label="RSDev">
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1222" stroke="#10b981" stroke-width="3.2" />
+          <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+          <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">RS</text>
+          <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+        </svg>
+        <div>
+          <h2 style="margin:0; font-size:1.08rem;">RSDev • Atualizando o Sistema</h2>
+          <p id="desktop-updating-subtitle" style="margin:2px 0 0; color:var(--muted); font-size:0.84rem;">Preparando nova versão...</p>
+        </div>
+      </div>
+      <div class="desktop-progress-track">
+        <div id="desktop-modal-progress-fill" class="desktop-progress-fill"></div>
+      </div>
+      <div id="desktop-modal-progress-label" class="desktop-progress-label" style="margin-top:8px;">Conectando ao GitHub... 0%</div>
+    </div>
+  </div>
+
+  <div id="desktop-updated-modal" class="desktop-modal hidden" style="z-index: 350;">
+    <div class="desktop-modal-card" style="border-color: rgba(16, 185, 129, 0.45);">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="38" height="38" style="border-radius:10px; flex-shrink:0;" aria-label="RSDev">
+            <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1222" stroke="#10b981" stroke-width="3.2" />
+            <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+            <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">RS</text>
+            <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+          </svg>
+          <div>
+            <h2 id="desktop-updated-title" style="margin:0; font-size:1.08rem;">RSDev • Sistema Atualizado</h2>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">OK</button>
+      </div>
+      <div id="desktop-updated-badge" class="update-status-banner hidden">
+        <strong>✓ SISTEMA ATUALIZADO COM SUCESSO</strong>
+        <span id="desktop-updated-version" class="version-pill">v1.0.0</span>
+      </div>
+      <p id="desktop-updated-info" style="color:var(--muted); font-size:0.9rem; line-height:1.5; margin-bottom:14px;"></p>
+      <div style="display:flex; gap:8px;">
+        <a id="btn-desktop-apk" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; flex:1; text-align:center; display:none;">Baixar APK</a>
+        <button class="btn btn-accent" style="flex:1;" onclick="document.getElementById('desktop-updated-modal').classList.add('hidden')">Continuar</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -352,13 +563,14 @@
       const latest = desktopData.audits[0];
       const latestItems = latest ? latest.itens || [] : [];
       const divergent = latestItems.filter((i) => i.status !== 'ok').length;
-      const foodCount = latestItems.filter((i) => (i.category || '') === 'Alimentação').length;
-      const dryCount = latestItems.filter((i) => (i.category || 'Seco') === 'Seco').length;
+      const isHfItem = (i) => i.category === 'Hortifrúti' || i.company === 'Hortifrúti' || String(i.code || '').startsWith('HF-');
+      const dryItemsAll = latestItems.filter((i) => !isHfItem(i));
+      const hfItemsAll = latestItems.filter((i) => isHfItem(i));
       const activeEmps = desktopData.employees.filter((e) => e.ativo !== false).length;
 
       document.getElementById('st-audits').textContent = desktopData.audits.length;
-      document.getElementById('st-food').textContent = foodCount;
-      document.getElementById('st-dry').textContent = dryCount;
+      document.getElementById('st-dry').textContent = dryItemsAll.length;
+      document.getElementById('st-hf').textContent = hfItemsAll.length;
       document.getElementById('st-divergent').textContent = divergent;
       document.getElementById('st-employees').textContent = activeEmps;
 
@@ -369,31 +581,31 @@
       }
 
       const q = document.getElementById('search-audit').value.trim().toLowerCase();
-      const filtered = latestItems.filter((i) => {
-        const itemCat = i.category || (i.company === 'Hortifrúti' ? 'Hortifrúti' : 'Seco');
-        const matchesCat = currentCatFilter === 'all' || itemCat === currentCatFilter;
-        const matchesSearch = !q || String(i.code).toLowerCase().includes(q) || String(i.description).toLowerCase().includes(q);
-        return matchesCat && matchesSearch;
-      });
+      const matchesSearch = (i) => !q || String(i.code).toLowerCase().includes(q) || String(i.description).toLowerCase().includes(q);
+      const dryFiltered = dryItemsAll.filter(matchesSearch);
+      const hfFiltered = hfItemsAll.filter(matchesSearch);
 
-      const sumCounted = filtered.reduce((acc, i) => acc + Number(i.counted || 0), 0);
-      const sumEntries = filtered.reduce((acc, i) => acc + Number(i.entries || 0), 0);
-      const sumExits = filtered.reduce((acc, i) => acc + Number(i.exits || 0), 0);
-      const catLabel = currentCatFilter === 'all' ? 'Todos os produtos' : currentCatFilter;
-      document.getElementById('cat-summary-bar').innerHTML =
-        `Categoria: <strong>${catLabel}</strong> • Itens: <strong>${filtered.length}</strong> • Contado: <strong>${Math.round(sumCounted * 1000) / 1000}</strong> • Entradas: <strong>${sumEntries}</strong> • Saídas: <strong>${sumExits}</strong>`;
+      document.getElementById('seco-section').classList.toggle('hidden', currentCatFilter === 'Hortifrúti');
+      document.getElementById('hf-section').classList.toggle('hidden', currentCatFilter === 'Seco');
 
-      const auditTbody = document.getElementById('audit-tbody');
-      if (filtered.length === 0) {
-        auditTbody.innerHTML = `<tr><td colspan="10" class="empty">Nenhum item em <strong>${catLabel}</strong>. Envie a coleta pelo celular na aba Sincronizar.</td></tr>`;
+      const dryCounted = dryFiltered.reduce((a, i) => a + Number(i.counted || 0), 0);
+      const dryEntries = dryFiltered.reduce((a, i) => a + Number(i.entries || 0), 0);
+      const dryExits = dryFiltered.reduce((a, i) => a + Number(i.exits || 0), 0);
+      document.getElementById('seco-summary-bar').innerHTML =
+        `Itens: <strong>${dryFiltered.length}</strong> • Contado: <strong>${Math.round(dryCounted * 1000) / 1000}</strong> • Entradas: <strong>${dryEntries}</strong> • Saídas: <strong>${dryExits}</strong>`;
+
+      const secoTbody = document.getElementById('seco-tbody');
+      if (dryFiltered.length === 0) {
+        secoTbody.innerHTML = '<tr><td colspan="11" class="empty">Nenhum produto seco coletado ainda.</td></tr>';
       } else {
-        auditTbody.innerHTML = filtered.map((r) => {
+        secoTbody.innerHTML = dryFiltered.map((r) => {
           const pillCls = r.status === 'ok' ? 'pill-ok' : 'pill-warn';
-          const itemCat = r.category || (r.company === 'Hortifrúti' ? 'Hortifrúti' : 'Seco');
+          const empName = r.operatorName || (latest && latest.operador ? latest.operador.nome : '-');
+          const dateVal = r.updatedAt || (latest ? latest.sentAt : null);
+          const dateTxt = dateVal ? new Date(dateVal).toLocaleString('pt-BR') : '-';
           return `<tr>
             <td><code>${r.code}</code></td>
             <td>${r.description || ''}</td>
-            <td><span class="pill pill-ok">${itemCat}</span></td>
             <td>${r.company || r.location || '-'}</td>
             <td>${r.expected ?? 0}</td>
             <td><strong>${r.counted ?? 0}</strong></td>
@@ -401,19 +613,51 @@
             <td>${r.exits ?? 0}</td>
             <td>${r.diff ?? 0}</td>
             <td><span class="pill ${pillCls}">${r.status}</span></td>
+            <td>${empName}</td>
+            <td>${dateTxt}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      const hfKg = hfFiltered.filter((i) => (i.unit || 'kg') === 'kg').reduce((a, i) => a + Number(i.counted || 0), 0);
+      const hfG = hfFiltered.filter((i) => i.unit === 'g').reduce((a, i) => a + Number(i.counted || 0), 0);
+      document.getElementById('hf-summary-bar').innerHTML =
+        `Itens: <strong>${hfFiltered.length}</strong> • Peso Kg: <strong>${Math.round(hfKg * 1000) / 1000} kg</strong> • Gramas (Folhas): <strong>${Math.round(hfG * 1000) / 1000} g</strong>`;
+
+      const hfTbody = document.getElementById('hf-tbody');
+      if (hfFiltered.length === 0) {
+        hfTbody.innerHTML = '<tr><td colspan="9" class="empty">Nenhum item de hortifrúti coletado ainda.</td></tr>';
+      } else {
+        hfTbody.innerHTML = hfFiltered.map((r) => {
+          const pillCls = r.status === 'ok' ? 'pill-ok' : 'pill-warn';
+          const empName = r.operatorName || (latest && latest.operador ? latest.operador.nome : '-');
+          const dateVal = r.updatedAt || (latest ? latest.sentAt : null);
+          const dateTxt = dateVal ? new Date(dateVal).toLocaleString('pt-BR') : '-';
+          const unitTxt = r.unit ? ` ${r.unit}` : ' kg';
+          return `<tr>
+            <td><code>${r.code}</code></td>
+            <td>${r.description || ''}</td>
+            <td>${r.location || 'Hortifrúti'}</td>
+            <td>${r.expected ?? 0}${unitTxt}</td>
+            <td><strong>${r.counted ?? 0}${unitTxt}</strong></td>
+            <td>${r.diff ?? 0}</td>
+            <td><span class="pill ${pillCls}">${r.status}</span></td>
+            <td>${empName}</td>
+            <td>${dateTxt}</td>
           </tr>`;
         }).join('');
       }
 
       const empTbody = document.getElementById('emp-tbody');
       if (desktopData.employees.length === 0) {
-        empTbody.innerHTML = '<tr><td colspan="6" class="empty">Nenhum funcionário cadastrado.</td></tr>';
+        empTbody.innerHTML = '<tr><td colspan="7" class="empty">Nenhum funcionário cadastrado.</td></tr>';
       } else {
         empTbody.innerHTML = desktopData.employees.map((e) => `<tr>
-          <td>${e.matricula}</td>
+          <td>${e.matricula ? '🔒 Oculta' : '-'}</td>
+          <td>${e.cpf ? '🔒 Oculto' : '-'}</td>
           <td><strong>${e.nome}</strong></td>
           <td>${e.cargo}</td>
-          <td>${e.pin ? '••••' : '-'}</td>
+          <td>${e.hasPin ? '🔒 Protegida' : '-'}</td>
           <td><span class="pill ${e.ativo !== false ? 'pill-ok' : 'pill-off'}">${e.ativo !== false ? 'Ativo' : 'Inativo'}</span></td>
           <td style="display:flex; gap:6px;">
             <button class="btn btn-secondary btn-sm" onclick="toggleEmp('${e.id}', ${e.ativo === false})">${e.ativo !== false ? 'Desativar' : 'Ativar'}</button>
@@ -436,21 +680,6 @@
       await fetch(`/api/funcionarios/${encodeURIComponent(id)}`, { method: 'DELETE' });
       loadData();
     };
-
-    document.getElementById('emp-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const nome = document.getElementById('emp-name').value.trim();
-      const matricula = document.getElementById('emp-mat').value.trim();
-      const cargo = document.getElementById('emp-role').value.trim();
-      const pin = document.getElementById('emp-pin').value.trim();
-      await fetch('/api/funcionarios', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, matricula, cargo, pin }),
-      });
-      e.target.reset();
-      loadData();
-    });
 
     document.getElementById('btn-save-carga').addEventListener('click', async () => {
       const text = document.getElementById('carga-csv').value.trim();
@@ -500,7 +729,7 @@
       showDesktopToast._t = setTimeout(() => toast.classList.add('hidden'), 4000);
     }
 
-    function notifyDesktopSystem(title, body, htmlInfo) {
+    function notifyDesktopSystem(title, body, htmlInfo, versionTag) {
       showDesktopToast(`${title} — ${body}`);
       if ('Notification' in window) {
         if (Notification.permission === 'granted') {
@@ -510,6 +739,18 @@
         }
       }
       if (htmlInfo) {
+        const titleEl = document.getElementById('desktop-updated-title');
+        const badgeEl = document.getElementById('desktop-updated-badge');
+        const verEl = document.getElementById('desktop-updated-version');
+        if (titleEl) titleEl.textContent = title;
+        if (badgeEl && verEl) {
+          if (versionTag) {
+            verEl.textContent = `v${String(versionTag).replace(/^v/i, '')}`;
+            badgeEl.classList.remove('hidden');
+          } else {
+            badgeEl.classList.add('hidden');
+          }
+        }
         document.getElementById('desktop-updated-info').innerHTML = htmlInfo;
         document.getElementById('desktop-updated-modal').classList.remove('hidden');
       }
@@ -582,7 +823,8 @@
           notifyDesktopSystem(
             `RSDev • Atualizado para v${remote.version}`,
             remote.notes || 'Nova versão do sistema aplicada.',
-            `O sistema foi atualizado automaticamente para a versão <strong>v${remote.version}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${remote.notes || 'Melhorias e correções no sistema.'}`
+            `O sistema foi atualizado automaticamente para a versão <strong>v${remote.version}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${remote.notes || 'Melhorias e correções no sistema.'}`,
+            remote.version
           );
           return;
         }
@@ -597,13 +839,261 @@
         notifyDesktopSystem(
           `RSDev • Atualizado para v${localVer}`,
           desktopData.versionNotes || 'Sistema atualizado.',
-          `O sistema foi atualizado para a versão <strong>v${localVer}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${desktopData.versionNotes || 'Melhorias no sistema.'}`
+          `O sistema foi atualizado para a versão <strong>v${localVer}</strong>!<br><br><strong>O que foi atualizado:</strong><br>${desktopData.versionNotes || 'Melhorias no sistema.'}`,
+          localVer
         );
       } else {
         localStorage.setItem('rsdev_desktop_last_ver', lastTrackedVer);
       }
     }
 
+    function updatePasswordMeter(value, fillId, labelId) {
+      const fill = document.getElementById(fillId);
+      const label = document.getElementById(labelId);
+      if (!fill || !label) return;
+      const v = String(value || '');
+      if (!v) {
+        fill.style.width = '0%';
+        label.textContent = 'Força da senha: -';
+        return;
+      }
+      let score = 0;
+      if (v.length >= 4) score++;
+      if (v.length >= 8) score++;
+      if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+      if (/\d/.test(v)) score++;
+      if (/[^A-Za-z0-9]/.test(v)) score++;
+
+      if (score <= 2) {
+        fill.style.width = '33%';
+        fill.style.backgroundColor = '#ef4444';
+        label.textContent = 'Força da senha: Fraca';
+      } else if (score <= 3) {
+        fill.style.width = '66%';
+        fill.style.backgroundColor = '#f59e0b';
+        label.textContent = 'Força da senha: Média';
+      } else {
+        fill.style.width = '100%';
+        fill.style.backgroundColor = '#10b981';
+        label.textContent = 'Força da senha: Forte';
+      }
+    }
+
+    document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.togglePw);
+        if (!target) return;
+        const show = target.type === 'password';
+        target.type = show ? 'text' : 'password';
+        btn.textContent = show ? '🙈' : '👁️';
+      });
+    });
+
+    document.getElementById('dr-pin')?.addEventListener('input', (e) => {
+      updatePasswordMeter(e.target.value, 'dr-pw-fill', 'dr-pw-label');
+    });
+    document.getElementById('drec-new-pin')?.addEventListener('input', (e) => {
+      updatePasswordMeter(e.target.value, 'drec-pw-fill', 'drec-pw-label');
+    });
+
+    function initDesktopLogin() {
+      const screen = document.getElementById('desktop-login-screen');
+      const appEl = document.getElementById('desktop-app');
+      const btnLogout = document.getElementById('btn-desktop-logout');
+      const errEl = document.getElementById('dl-error');
+      const loginForm = document.getElementById('desktop-login-form');
+      const regForm = document.getElementById('desktop-register-form');
+      const regMsg = document.getElementById('dr-msg');
+      const recForm = document.getElementById('desktop-recovery-form');
+      const recStepDoc = document.getElementById('drec-step-doc');
+      const recStepReset = document.getElementById('drec-step-reset');
+      const recDocInput = document.getElementById('drec-doc');
+      const recNewPinInput = document.getElementById('drec-new-pin');
+      const recMsg = document.getElementById('drec-msg');
+      const recEmpLabel = document.getElementById('drec-emp-label');
+      const authTabs = document.getElementById('desktop-auth-tabs');
+      let drecTargetDoc = '';
+
+      document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-auth-tab]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const isLogin = btn.dataset.authTab === 'login';
+          loginForm.classList.toggle('hidden', !isLogin);
+          regForm.classList.toggle('hidden', isLogin);
+          recForm.classList.add('hidden');
+        });
+      });
+
+      document.getElementById('btn-desktop-open-recovery').addEventListener('click', () => {
+        authTabs.classList.add('hidden');
+        loginForm.classList.add('hidden');
+        regForm.classList.add('hidden');
+        recForm.classList.remove('hidden');
+        recStepDoc.classList.remove('hidden');
+        recStepReset.classList.add('hidden');
+        recMsg.style.display = 'none';
+        recDocInput.value = '';
+        recNewPinInput.value = '';
+        recDocInput.focus();
+      });
+
+      document.getElementById('btn-drec-back').addEventListener('click', () => {
+        authTabs.classList.remove('hidden');
+        recForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-drec-check').addEventListener('click', async () => {
+        const doc = recDocInput.value.trim();
+        recMsg.style.display = 'none';
+        if (!doc) {
+          recMsg.style.color = '#f87171';
+          recMsg.textContent = 'Informe seu CPF ou matrícula.';
+          recMsg.style.display = 'block';
+          return;
+        }
+        try {
+          const res = await fetch('/api/auth/check-recovery', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ doc }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.nome) {
+            recMsg.style.color = '#f87171';
+            recMsg.textContent = data.error || 'CPF ou matrícula não encontrado.';
+            recMsg.style.display = 'block';
+            return;
+          }
+          drecTargetDoc = doc;
+          recEmpLabel.textContent = `Cadastro localizado: ${data.nome}`;
+          recStepDoc.classList.add('hidden');
+          recStepReset.classList.remove('hidden');
+          recNewPinInput.focus();
+        } catch {
+          recMsg.style.color = '#f87171';
+          recMsg.textContent = 'Erro ao consultar o servidor.';
+          recMsg.style.display = 'block';
+        }
+      });
+
+      document.getElementById('btn-drec-save').addEventListener('click', async () => {
+        const newPin = recNewPinInput.value.trim();
+        recMsg.style.display = 'none';
+        if (!newPin || !drecTargetDoc) {
+          recMsg.style.color = '#f87171';
+          recMsg.textContent = 'Digite a nova senha.';
+          recMsg.style.display = 'block';
+          return;
+        }
+        try {
+          const res = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ doc: drecTargetDoc, newPin }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            recMsg.style.color = '#f87171';
+            recMsg.textContent = data.error || 'Não foi possível alterar a senha.';
+            recMsg.style.display = 'block';
+            return;
+          }
+          authTabs.classList.remove('hidden');
+          recForm.classList.add('hidden');
+          loginForm.classList.remove('hidden');
+          document.getElementById('dl-user').value = drecTargetDoc;
+          document.getElementById('dl-pin').value = '';
+          updatePasswordMeter('', 'drec-pw-fill', 'drec-pw-label');
+          notifyDesktopSystem(
+            'RSDev • Senha Atualizada',
+            'Sua senha foi atualizada com sucesso!',
+            'Sua senha foi atualizada com sucesso!<br><br>Você já pode entrar no sistema com a nova senha.'
+          );
+        } catch {
+          recMsg.style.color = '#f87171';
+          recMsg.textContent = 'Erro ao salvar nova senha.';
+          recMsg.style.display = 'block';
+        }
+      });
+
+      if (sessionStorage.getItem('rsdev_desktop_logged') === '1') {
+        screen.classList.add('hidden');
+        appEl.classList.remove('hidden');
+      } else {
+        screen.classList.remove('hidden');
+        appEl.classList.add('hidden');
+      }
+
+      btnLogout.addEventListener('click', () => {
+        sessionStorage.removeItem('rsdev_desktop_logged');
+        appEl.classList.add('hidden');
+        screen.classList.remove('hidden');
+      });
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const user = document.getElementById('dl-user').value.trim();
+        const pin = document.getElementById('dl-pin').value.trim();
+        errEl.style.display = 'none';
+
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user, pin }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            errEl.textContent = res.status === 404
+              ? 'Reinicie o servidor (Ctrl+C e npm run desktop) para ativar o login.'
+              : (data.error || 'Usuário ou senha inválidos.');
+            errEl.style.display = 'block';
+            return;
+          }
+          sessionStorage.setItem('rsdev_desktop_logged', '1');
+          screen.classList.add('hidden');
+          appEl.classList.remove('hidden');
+          showDesktopToast(`Bem-vindo, ${data.operator?.nome || 'Administrador'}!`);
+        } catch {
+          errEl.textContent = 'Erro de conexão com o servidor Desktop.';
+          errEl.style.display = 'block';
+        }
+      });
+
+      regForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        regMsg.style.display = 'none';
+        const nome = document.getElementById('dr-name').value.trim();
+        const cpf = document.getElementById('dr-cpf').value.trim();
+        const matricula = document.getElementById('dr-mat').value.trim();
+        const cargo = document.getElementById('dr-role').value.trim();
+        const pin = document.getElementById('dr-pin').value.trim();
+
+        const res = await fetch('/api/funcionarios', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome, cpf, matricula, cargo, pin }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          regMsg.style.color = '#f87171';
+          regMsg.textContent = data.error || 'Não foi possível cadastrar.';
+          regMsg.style.display = 'block';
+          return;
+        }
+        regForm.reset();
+        updatePasswordMeter('', 'dr-pw-fill', 'dr-pw-label');
+        sessionStorage.setItem('rsdev_desktop_logged', '1');
+        screen.classList.add('hidden');
+        appEl.classList.remove('hidden');
+        showDesktopToast(`Cadastro criado! Bem-vindo, ${data.employee?.nome || nome}!`);
+        loadData();
+      });
+    }
+
+    initDesktopLogin();
     loadData().then(() => checkDesktopUpdate());
     setInterval(loadData, 5000);
     setInterval(() => checkDesktopUpdate(), 30000);

@@ -73,6 +73,18 @@ const els = {
   syncLog: document.getElementById('sync-log'),
   operatorSelect: document.getElementById('operator-select'),
   operatorStatusText: document.getElementById('operator-status-text'),
+  loginScreen: document.getElementById('login-screen'),
+  loginForm: document.getElementById('mobile-login-form'),
+  registerForm: document.getElementById('mobile-register-form'),
+  loginUser: document.getElementById('login-user'),
+  loginPin: document.getElementById('login-pin'),
+  regName: document.getElementById('reg-name'),
+  regDoc: document.getElementById('reg-doc'),
+  regPin: document.getElementById('reg-pin'),
+  mobilePwFill: document.getElementById('mobile-pw-fill'),
+  mobilePwLabel: document.getElementById('mobile-pw-label'),
+  loginError: document.getElementById('login-error'),
+  btnMobileLogout: document.getElementById('btn-mobile-logout'),
 
   cameraModal: document.getElementById('camera-modal'),
   cameraVideo: document.getElementById('camera-video'),
@@ -212,17 +224,6 @@ function applyMovementType(type) {
   });
 }
 
-let productCategory = localStorage.getItem('rsdev_product_category') || 'Alimentação';
-if (!['Alimentação', 'Seco'].includes(productCategory)) productCategory = 'Alimentação';
-
-function applyProductCategory(cat) {
-  productCategory = cat === 'Seco' ? 'Seco' : 'Alimentação';
-  localStorage.setItem('rsdev_product_category', productCategory);
-  document.querySelectorAll('[data-product-category]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.productCategory === productCategory);
-  });
-}
-
 function applyCollectMode(mode) {
   const validMode = ['single', 'manual', 'box'].includes(mode) ? mode : 'single';
   localStorage.setItem('rsdev_collect_mode', validMode);
@@ -290,12 +291,13 @@ function registerScan(rawCode) {
     fardos: nextFardos,
     entries: isExit ? prevEntries : prevEntries + qtyToAdd,
     exits: isExit ? prevExits + qtyToAdd : prevExits,
-    category: productCategory,
+    category: 'Seco',
     unitsPerFardo: isFardo ? unitsPerFardo : (state.counts[code]?.unitsPerFardo || 0),
     customDescription: qrDesc || state.counts[code]?.customDescription || '',
     customCompany: qrCompany || state.counts[code]?.customCompany || '',
     customPhoto: qrPhoto || state.counts[code]?.customPhoto || '',
     location: location || state.counts[code]?.location || catItem?.location || '',
+    operatorName: activeOperator?.nome || state.counts[code]?.operatorName || '',
     updatedAt: nowIso,
   };
 
@@ -512,7 +514,7 @@ function renderAuditList() {
           ${r.company ? `<div class="list-item-company">${escapeHtml(r.company)}</div>` : ''}
           <div class="list-item-desc">${escapeHtml(r.description)}</div>
           <div class="list-item-code">${escapeHtml(r.code)} <span class="tag ${tagClass}">${statusText}</span> <span class="tag">${escapeHtml(r.category || 'Seco')}</span></div>
-          <div class="list-item-meta">Esperado: ${r.expected} • Contado: ${r.counted} • Ent: ${r.entries || 0} / Saí: ${r.exits || 0}${r.fardos ? ' (' + r.fardos + ' cx)' : ''}${r.location ? ' • Loc: ' + escapeHtml(r.location) : ''}</div>
+          <div class="list-item-meta">Esperado: ${r.expected} • Contado: ${r.counted} • Ent: ${r.entries || 0} / Saí: ${r.exits || 0}${r.fardos ? ' (' + r.fardos + ' cx)' : ''}${r.location ? ' • Loc: ' + escapeHtml(r.location) : ''}${r.operatorName ? ' • Por: ' + escapeHtml(r.operatorName) : ''}${r.updatedAt ? ' (' + new Date(r.updatedAt).toLocaleString('pt-BR') + ')' : ''}</div>
         </div>
         <div class="list-item-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-adjust="${escapeHtml(r.code)}" data-delta="-1">-</button>
@@ -819,13 +821,6 @@ function bindEvents() {
     });
   });
 
-  applyProductCategory(productCategory);
-  document.querySelectorAll('[data-product-category]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      applyProductCategory(btn.dataset.productCategory);
-    });
-  });
-
   applyCollectMode(localStorage.getItem('rsdev_collect_mode') || 'single');
   document.querySelectorAll('[data-collect-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -982,10 +977,12 @@ function registerHortifruti(replaceStock = false) {
     qty: nextQty,
     fardos: state.counts[code]?.fardos || 0,
     unit,
+    category: 'Hortifrúti',
     customDescription: catItem?.description ? '' : displayDesc,
     customCompany: 'Hortifrúti',
     customPhoto: state.counts[code]?.customPhoto || '',
     location: location || state.counts[code]?.location || catItem?.location || '',
+    operatorName: activeOperator?.nome || state.counts[code]?.operatorName || '',
     updatedAt: nowIso,
   };
 
@@ -1498,10 +1495,10 @@ function renderOperatorState() {
     const opts = ['<option value="">-- Selecione o funcionário --</option>'];
     for (const op of desktopOperators) {
       const sel = activeOperator?.id === op.id ? ' selected' : '';
-      opts.push(`<option value="${escapeHtml(op.id)}"${sel}>${escapeHtml(op.matricula)} - ${escapeHtml(op.nome)}</option>`);
+      opts.push(`<option value="${escapeHtml(op.id)}"${sel}>${escapeHtml(op.nome)}</option>`);
     }
     if (activeOperator && !desktopOperators.some((o) => o.id === activeOperator.id)) {
-      opts.push(`<option value="${escapeHtml(activeOperator.id)}" selected>${escapeHtml(activeOperator.matricula || '')} - ${escapeHtml(activeOperator.nome)}</option>`);
+      opts.push(`<option value="${escapeHtml(activeOperator.id)}" selected>${escapeHtml(activeOperator.nome)}</option>`);
     }
     els.operatorSelect.innerHTML = opts.join('');
   }
@@ -1518,21 +1515,1335 @@ async function loadOperatorsFromDesktop() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     desktopOperators = Array.isArray(data.funcionarios) ? data.funcionarios : [];
+  function updateMobilePasswordMeter(value) {
+  if (!els.mobilePwFill || !els.mobilePwLabel) return;
+  const v = String(value || '');
+  if (!v) {
+    els.mobilePwFill.style.width = '0%';
+    els.mobilePwLabel.textContent = 'Força da senha: -';
+    return;
+  }
+  let score = 0;
+  if (v.length >= 4) score++;
+  if (v.length >= 8) score++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+
+  if (score <= 2) {
+    els.mobilePwFill.style.width = '33%';
+    els.mobilePwFill.style.backgroundColor = '#ef4444';
+    els.mobilePwLabel.textContent = 'Força da senha: Fraca';
+  } else if (score <= 3) {
+    els.mobilePwFill.style.width = '66%';
+    els.mobilePwFill.style.backgroundColor = '#f59e0b';
+    els.mobilePwLabel.textContent = 'Força da senha: Média';
+  } else {
+    els.mobilePwFill.style.width = '100%';
+    els.mobilePwFill.style.backgroundColor = '#10b981';
+    els.mobilePwLabel.textContent = 'Força da senha: Forte';
+  }
+}
+
+function getLocalEmployees() {
+  try {
+    return JSON.parse(localStorage.getItem('rsdev_local_employees') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalEmployees(list) {
+  localStorage.setItem('rsdev_local_employees', JSON.stringify(list));
+}
+
+async function hashLocalPin(pin) {
+  const clean = String(pin || '');
+  if (!clean) return '';
+  if (window.crypto?.subtle) {
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`rsdev:${clean}`));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return btoa(unescape(encodeURIComponent(`rsdev:${clean}`)));
+}
+
+function applyDeviceRegistrationLock() {
+  // Mantém sempre a aba Cadastrar visível; duplicidade é bloqueada por CPF/matrícula
+  document.querySelector('[data-mobile-auth="register"]')?.classList.remove('hidden');
+}
+
+function initMobileLogin() {
+  // Sempre exige login ao abrir o aplicativo
+  els.loginScreen?.classList.remove('hidden');
+  els.btnMobileLogout?.classList.add('hidden');
+  applyDeviceRegistrationLock();
+
+  document.querySelectorAll('[data-mobile-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mobile-auth]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isLogin = btn.dataset.mobileAuth === 'login';
+      els.loginForm?.classList.toggle('hidden', !isLogin);
+      els.registerForm?.classList.toggle('hidden', isLogin);
+      document.getElementById('mobile-recovery-form')?.classList.add('hidden');
+      els.loginError?.classList.add('hidden');
+    });
+  });
+
+  // Fluxo de recuperação de senha por CPF ou Matrícula
+  const recForm = document.getElementById('mobile-recovery-form');
+  const recStepDoc = document.getElementById('rec-step-doc');
+  const recStepReset = document.getElementById('rec-step-reset');
+  const recDocInput = document.getElementById('rec-doc');
+  const recNewPinInput = document.getElementById('rec-new-pin');
+  const recEmpLabel = document.getElementById('rec-emp-label');
+  let recoveryTargetDoc = '';
+
+  recNewPinInput?.addEventListener('input', (e) => {
+    const fill = document.getElementById('rec-pw-fill');
+    const label = document.getElementById('rec-pw-label');
+    if (!fill || !label) return;
+    const v = String(e.target.value || '');
+    if (!v) {
+      fill.style.width = '0%';
+      label.textContent = 'Força da senha: -';
+      return;
+    }
+    let score = 0;
+    if (v.length >= 4) score++;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    if (score <= 2) {
+      fill.style.width = '33%';
+      fill.style.backgroundColor = '#ef4444';
+      label.textContent = 'Força da senha: Fraca';
+    } else if (score <= 3) {
+      fill.style.width = '66%';
+      fill.style.backgroundColor = '#f59e0b';
+      label.textContent = 'Força da senha: Média';
+    } else {
+      fill.style.width = '100%';
+      fill.style.backgroundColor = '#10b981';
+      label.textContent = 'Força da senha: Forte';
+    }
+  });
+
+  document.getElementById('btn-open-recovery')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.add('hidden');
+    els.loginForm?.classList.add('hidden');
+    els.registerForm?.classList.add('hidden');
+    recForm?.classList.remove('hidden');
+    recStepDoc?.classList.remove('hidden');
+    recStepReset?.classList.add('hidden');
+    els.loginError?.classList.add('hidden');
+    if (recDocInput) recDocInput.value = '';
+    if (recNewPinInput) recNewPinInput.value = '';
+    recDocInput?.focus();
+  });
+
+  document.getElementById('btn-rec-back')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    els.loginError?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-rec-check')?.addEventListener('click', async () => {
+    const rawDoc = (recDocInput?.value || '').trim();
+    if (!rawDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Informe seu CPF ou matrícula para recuperar a senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    const q = rawDoc.toLowerCase();
+    const qDigits = rawDoc.replace(/\D/g, '');
+    let foundName = '';
+
+    // 1. Busca instantânea nos funcionários cadastrados no aparelho
+    const localEmp = getLocalEmployees().find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+    if (localEmp) foundName = localEmp.nome;
+
+    // 2. Se não encontrou localmente, consulta o Desktop com timeout rápido (1.5s)
+    if (!foundName && state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/check-recovery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: rawDoc }),
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.nome) foundName = data.nome;
+      } catch {
+        // Ignora timeout/offline
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    if (!foundName) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'CPF ou matrícula não encontrado no sistema.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    recoveryTargetDoc = rawDoc;
+    if (recEmpLabel) recEmpLabel.textContent = `Cadastro localizado: ${foundName}`;
+    recStepDoc?.classList.add('hidden');
+    recStepReset?.classList.remove('hidden');
+    recNewPinInput?.focus();
+  });
+
+  document.getElementById('btn-rec-save')?.addEventListener('click', async () => {
+    const newPin = (recNewPinInput?.value || '').trim();
+    if (!newPin || !recoveryTargetDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Digite a nova senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const q = recoveryTargetDoc.toLowerCase();
+    const qDigits = recoveryTargetDoc.replace(/\D/g, '');
+    const newHash = await hashLocalPin(newPin);
+    const localList = getLocalEmployees().map((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const match =
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits);
+      return match ? { ...o, pinHash: newHash } : o;
+    });
+    saveLocalEmployees(localList);
+
+    if (state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        await fetch(`${state.serverUrl}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: recoveryTargetDoc, newPin }),
+          signal: ctrl.signal,
+        });
+      } catch {
+        // Atualizado localmente
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    if (els.loginUser) els.loginUser.value = recoveryTargetDoc;
+    if (els.loginPin) els.loginPin.value = '';
+    if (els.loginError) {
+      els.loginError.style.color = '#34d399';
+      els.loginError.textContent = 'Senha alterada com sucesso! Faça login com a nova senha.';
+      els.loginError.classList.remove('hidden');
+    }
+    if (els.updatedModal && els.updatedModalInfo) {
+      const titleEl = els.updatedModal.querySelector('h3');
+      if (titleEl) titleEl.textContent = 'RSDev • Senha Atualizada';
+      els.updatedModalInfo.innerHTML =
+        `Sua senha foi atualizada com sucesso!<br><br>` +
+        `Você já pode entrar no sistema com a nova senha.`;
+      els.updatedModal.classList.remove('hidden');
+    }
+    showToast('Senha atualizada com sucesso!');
+    els.loginPin?.focus();
+  });
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.togglePw);
+      if (!target) return;
+      const show = target.type === 'password';
+      target.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁️';
+    });
+  });
+
+  els.regPin?.addEventListener('input', (e) => {
+    updateMobilePasswordMeter(e.target.value);
+  });
+
+  els.btnMobileLogout?.addEventListener('click', () => {
+    applyDeviceRegistrationLock();
+    els.loginScreen?.classList.remove('hidden');
+    els.btnMobileLogout?.classList.add('hidden');
+    if (els.loginPin) els.loginPin.value = '';
+  });
+
+  const completeMobileLogin = (op) => {
+    activeOperator = op;
+    localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+    if (op && op.id !== 'ADMIN') {
+      localStorage.setItem('rsdev_device_registered', '1');
+      applyDeviceRegistrationLock();
+    }
     renderOperatorState();
+    els.loginScreen?.classList.add('hidden');
+    els.btnMobileLogout?.classList.remove('hidden');
+    showToast(`Bem-vindo, ${activeOperator.nome}!`);
+  };
+
+  els.loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const userRaw = (els.loginUser?.value || '').trim();
+    const pinRaw = (els.loginPin?.value || '').trim();
+    if (!userRaw) return;
+
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    // 1. Validação no servidor Desktop (quando conectado)
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: userRaw, pin: pinRaw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.operator) {
+          completeMobileLogin(data.operator);
+          return;
+        }
+      } catch {
+        // Continua para validação local
+      }
+    }
+
+    // 2. Validação local (funcionários cadastrados no celular + admin)
+    const q = userRaw.toLowerCase();
+    const qDigits = userRaw.replace(/\D/g, '');
+    const localList = getLocalEmployees();
+    const localEmp = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+
+    if (localEmp) {
+      const pinHash = await hashLocalPin(pinRaw);
+      if (localEmp.pinHash && localEmp.pinHash !== pinHash) {
+        if (els.loginError) {
+          els.loginError.style.color = '#f87171';
+          els.loginError.textContent = 'Senha incorreta para este funcionário.';
+          els.loginError.classList.remove('hidden');
+        }
+        return;
+      }
+      completeMobileLogin({ id: localEmp.id, nome: localEmp.nome, matricula: localEmp.matricula, cargo: localEmp.cargo });
+      return;
+    }
+
+    if (q === 'admin' && pinRaw === '1234') {
+      completeMobileLogin({ id: 'ADMIN', nome: 'Administrador', matricula: 'admin', cargo: 'Gestão' });
+      return;
+    }
+
+    if (els.loginError) {
+      els.loginError.style.color = '#f87171';
+      els.loginError.textContent = 'Usuário ou senha inválidos. Cadastre-se na aba Cadastrar.';
+      els.loginError.classList.remove('hidden');
+    }
+  });
+
+  els.registerForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nome = (els.regName?.value || '').trim();
+    const docRaw = (els.regDoc?.value || '').trim();
+    const pin = (els.regPin?.value || '').trim();
+    const docDigits = docRaw.replace(/\D/g, '');
+    const isCpf = docDigits.length === 11;
+
+    if (!nome || !docRaw || !pin) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Preencha nome, CPF/matrícula e sua senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Impede cadastro duplicado localmente
+    const localList = getLocalEmployees();
+    const dup = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const oMat = String(o.matricula || '').toLowerCase();
+      return (isCpf && oCpf === docDigits) || (!isCpf && oMat === docRaw.toLowerCase());
+    });
+    if (dup) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = `Funcionário já cadastrado (${dup.nome}) com este CPF ou matrícula.`;
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    let createdEmp = {
+      id: `EMP-${Date.now()}`,
+      nome,
+      cpf: isCpf ? docDigits : '',
+      matricula: isCpf ? docDigits : docRaw,
+      cargo: 'Operador de Coletor',
+    };
+
+    // Envia para o servidor Desktop se estiver conectado
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/funcionarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome,
+            cpf: isCpf ? docDigits : '',
+            matricula: isCpf ? '' : docRaw,
+            pin,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (els.loginError) {
+            els.loginError.style.color = '#f87171';
+            els.loginError.textContent = data.error || 'Funcionário já cadastrado.';
+            els.loginError.classList.remove('hidden');
+          }
+          return;
+        }
+        if (data.employee) createdEmp = data.employee;
+      } catch {
+        // Salva localmente mesmo offline
+      }
+    }
+
+    const pinHash = await hashLocalPin(pin);
+    saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
+    els.registerForm.reset();
+    updateMobilePasswordMeter('');
+    completeMobileLogin(createdEmp);
+  });
+}
+
+  renderOperatorState();
+  initMobileLogin();
     showToast(`${desktopOperators.length} funcionário(s) carregado(s).`);
   } catch (err) {
     showToast(`Erro ao carregar funcionários: ${err.message}`);
   }
 }
 
+function updateMobilePasswordMeter(value) {
+  if (!els.mobilePwFill || !els.mobilePwLabel) return;
+  const v = String(value || '');
+  if (!v) {
+    els.mobilePwFill.style.width = '0%';
+    els.mobilePwLabel.textContent = 'Força da senha: -';
+    return;
+  }
+  let score = 0;
+  if (v.length >= 4) score++;
+  if (v.length >= 8) score++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+
+  if (score <= 2) {
+    els.mobilePwFill.style.width = '33%';
+    els.mobilePwFill.style.backgroundColor = '#ef4444';
+    els.mobilePwLabel.textContent = 'Força da senha: Fraca';
+  } else if (score <= 3) {
+    els.mobilePwFill.style.width = '66%';
+    els.mobilePwFill.style.backgroundColor = '#f59e0b';
+    els.mobilePwLabel.textContent = 'Força da senha: Média';
+  } else {
+    els.mobilePwFill.style.width = '100%';
+    els.mobilePwFill.style.backgroundColor = '#10b981';
+    els.mobilePwLabel.textContent = 'Força da senha: Forte';
+  }
+}
+
+function getLocalEmployees() {
+  try {
+    return JSON.parse(localStorage.getItem('rsdev_local_employees') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalEmployees(list) {
+  localStorage.setItem('rsdev_local_employees', JSON.stringify(list));
+}
+
+async function hashLocalPin(pin) {
+  const clean = String(pin || '');
+  if (!clean) return '';
+  if (window.crypto?.subtle) {
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`rsdev:${clean}`));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return btoa(unescape(encodeURIComponent(`rsdev:${clean}`)));
+}
+
+function applyDeviceRegistrationLock() {
+  // Mantém sempre a aba Cadastrar visível; duplicidade é bloqueada por CPF/matrícula
+  document.querySelector('[data-mobile-auth="register"]')?.classList.remove('hidden');
+}
+
+function initMobileLogin() {
+  // Sempre exige login ao abrir o aplicativo
+  els.loginScreen?.classList.remove('hidden');
+  els.btnMobileLogout?.classList.add('hidden');
+  applyDeviceRegistrationLock();
+
+  document.querySelectorAll('[data-mobile-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mobile-auth]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isLogin = btn.dataset.mobileAuth === 'login';
+      els.loginForm?.classList.toggle('hidden', !isLogin);
+      els.registerForm?.classList.toggle('hidden', isLogin);
+      document.getElementById('mobile-recovery-form')?.classList.add('hidden');
+      els.loginError?.classList.add('hidden');
+    });
+  });
+
+  // Fluxo de recuperação de senha por CPF ou Matrícula
+  const recForm = document.getElementById('mobile-recovery-form');
+  const recStepDoc = document.getElementById('rec-step-doc');
+  const recStepReset = document.getElementById('rec-step-reset');
+  const recDocInput = document.getElementById('rec-doc');
+  const recNewPinInput = document.getElementById('rec-new-pin');
+  const recEmpLabel = document.getElementById('rec-emp-label');
+  let recoveryTargetDoc = '';
+
+  recNewPinInput?.addEventListener('input', (e) => {
+    const fill = document.getElementById('rec-pw-fill');
+    const label = document.getElementById('rec-pw-label');
+    if (!fill || !label) return;
+    const v = String(e.target.value || '');
+    if (!v) {
+      fill.style.width = '0%';
+      label.textContent = 'Força da senha: -';
+      return;
+    }
+    let score = 0;
+    if (v.length >= 4) score++;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    if (score <= 2) {
+      fill.style.width = '33%';
+      fill.style.backgroundColor = '#ef4444';
+      label.textContent = 'Força da senha: Fraca';
+    } else if (score <= 3) {
+      fill.style.width = '66%';
+      fill.style.backgroundColor = '#f59e0b';
+      label.textContent = 'Força da senha: Média';
+    } else {
+      fill.style.width = '100%';
+      fill.style.backgroundColor = '#10b981';
+      label.textContent = 'Força da senha: Forte';
+    }
+  });
+
+  document.getElementById('btn-open-recovery')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.add('hidden');
+    els.loginForm?.classList.add('hidden');
+    els.registerForm?.classList.add('hidden');
+    recForm?.classList.remove('hidden');
+    recStepDoc?.classList.remove('hidden');
+    recStepReset?.classList.add('hidden');
+    els.loginError?.classList.add('hidden');
+    if (recDocInput) recDocInput.value = '';
+    if (recNewPinInput) recNewPinInput.value = '';
+    recDocInput?.focus();
+  });
+
+  document.getElementById('btn-rec-back')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    els.loginError?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-rec-check')?.addEventListener('click', async () => {
+    const rawDoc = (recDocInput?.value || '').trim();
+    if (!rawDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Informe seu CPF ou matrícula para recuperar a senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    const q = rawDoc.toLowerCase();
+    const qDigits = rawDoc.replace(/\D/g, '');
+    let foundName = '';
+
+    // 1. Busca instantânea nos funcionários cadastrados no aparelho
+    const localEmp = getLocalEmployees().find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+    if (localEmp) foundName = localEmp.nome;
+
+    // 2. Se não encontrou localmente, consulta o Desktop com timeout rápido (1.5s)
+    if (!foundName && state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/check-recovery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: rawDoc }),
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.nome) foundName = data.nome;
+      } catch {
+        // Ignora timeout/offline
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    if (!foundName) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'CPF ou matrícula não encontrado no sistema.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    recoveryTargetDoc = rawDoc;
+    if (recEmpLabel) recEmpLabel.textContent = `Cadastro localizado: ${foundName}`;
+    recStepDoc?.classList.add('hidden');
+    recStepReset?.classList.remove('hidden');
+    recNewPinInput?.focus();
+  });
+
+  document.getElementById('btn-rec-save')?.addEventListener('click', async () => {
+    const newPin = (recNewPinInput?.value || '').trim();
+    if (!newPin || !recoveryTargetDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Digite a nova senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const q = recoveryTargetDoc.toLowerCase();
+    const qDigits = recoveryTargetDoc.replace(/\D/g, '');
+    const newHash = await hashLocalPin(newPin);
+    const localList = getLocalEmployees().map((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const match =
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits);
+      return match ? { ...o, pinHash: newHash } : o;
+    });
+    saveLocalEmployees(localList);
+
+    if (state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        await fetch(`${state.serverUrl}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: recoveryTargetDoc, newPin }),
+          signal: ctrl.signal,
+        });
+      } catch {
+        // Atualizado localmente
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    if (els.loginUser) els.loginUser.value = recoveryTargetDoc;
+    if (els.loginPin) els.loginPin.value = '';
+    if (els.loginError) {
+      els.loginError.style.color = '#34d399';
+      els.loginError.textContent = 'Senha alterada com sucesso! Faça login com a nova senha.';
+      els.loginError.classList.remove('hidden');
+    }
+    if (els.updatedModal && els.updatedModalInfo) {
+      const titleEl = els.updatedModal.querySelector('h3');
+      if (titleEl) titleEl.textContent = 'RSDev • Senha Atualizada';
+      els.updatedModalInfo.innerHTML =
+        `Sua senha foi atualizada com sucesso!<br><br>` +
+        `Você já pode entrar no sistema com a nova senha.`;
+      els.updatedModal.classList.remove('hidden');
+    }
+    showToast('Senha atualizada com sucesso!');
+    els.loginPin?.focus();
+  });
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.togglePw);
+      if (!target) return;
+      const show = target.type === 'password';
+      target.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁️';
+    });
+  });
+
+  els.regPin?.addEventListener('input', (e) => {
+    updateMobilePasswordMeter(e.target.value);
+  });
+
+  els.btnMobileLogout?.addEventListener('click', () => {
+    applyDeviceRegistrationLock();
+    els.loginScreen?.classList.remove('hidden');
+    els.btnMobileLogout?.classList.add('hidden');
+    if (els.loginPin) els.loginPin.value = '';
+  });
+
+  const completeMobileLogin = (op) => {
+    activeOperator = op;
+    localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+    if (op && op.id !== 'ADMIN') {
+      localStorage.setItem('rsdev_device_registered', '1');
+      applyDeviceRegistrationLock();
+    }
+    renderOperatorState();
+    els.loginScreen?.classList.add('hidden');
+    els.btnMobileLogout?.classList.remove('hidden');
+    showToast(`Bem-vindo, ${activeOperator.nome}!`);
+  };
+
+  els.loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const userRaw = (els.loginUser?.value || '').trim();
+    const pinRaw = (els.loginPin?.value || '').trim();
+    if (!userRaw) return;
+
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    // 1. Validação no servidor Desktop (quando conectado)
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: userRaw, pin: pinRaw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.operator) {
+          completeMobileLogin(data.operator);
+          return;
+        }
+      } catch {
+        // Continua para validação local
+      }
+    }
+
+    // 2. Validação local (funcionários cadastrados no celular + admin)
+    const q = userRaw.toLowerCase();
+    const qDigits = userRaw.replace(/\D/g, '');
+    const localList = getLocalEmployees();
+    const localEmp = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+
+    if (localEmp) {
+      const pinHash = await hashLocalPin(pinRaw);
+      if (localEmp.pinHash && localEmp.pinHash !== pinHash) {
+        if (els.loginError) {
+          els.loginError.style.color = '#f87171';
+          els.loginError.textContent = 'Senha incorreta para este funcionário.';
+          els.loginError.classList.remove('hidden');
+        }
+        return;
+      }
+      completeMobileLogin({ id: localEmp.id, nome: localEmp.nome, matricula: localEmp.matricula, cargo: localEmp.cargo });
+      return;
+    }
+
+    if (q === 'admin' && pinRaw === '1234') {
+      completeMobileLogin({ id: 'ADMIN', nome: 'Administrador', matricula: 'admin', cargo: 'Gestão' });
+      return;
+    }
+
+    if (els.loginError) {
+      els.loginError.style.color = '#f87171';
+      els.loginError.textContent = 'Usuário ou senha inválidos. Cadastre-se na aba Cadastrar.';
+      els.loginError.classList.remove('hidden');
+    }
+  });
+
+  els.registerForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nome = (els.regName?.value || '').trim();
+    const docRaw = (els.regDoc?.value || '').trim();
+    const pin = (els.regPin?.value || '').trim();
+    const docDigits = docRaw.replace(/\D/g, '');
+    const isCpf = docDigits.length === 11;
+
+    if (!nome || !docRaw || !pin) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Preencha nome, CPF/matrícula e sua senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Impede cadastro duplicado localmente
+    const localList = getLocalEmployees();
+    const dup = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const oMat = String(o.matricula || '').toLowerCase();
+      return (isCpf && oCpf === docDigits) || (!isCpf && oMat === docRaw.toLowerCase());
+    });
+    if (dup) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = `Funcionário já cadastrado (${dup.nome}) com este CPF ou matrícula.`;
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    let createdEmp = {
+      id: `EMP-${Date.now()}`,
+      nome,
+      cpf: isCpf ? docDigits : '',
+      matricula: isCpf ? docDigits : docRaw,
+      cargo: 'Operador de Coletor',
+    };
+
+    // Envia para o servidor Desktop se estiver conectado
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/funcionarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome,
+            cpf: isCpf ? docDigits : '',
+            matricula: isCpf ? '' : docRaw,
+            pin,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (els.loginError) {
+            els.loginError.style.color = '#f87171';
+            els.loginError.textContent = data.error || 'Funcionário já cadastrado.';
+            els.loginError.classList.remove('hidden');
+          }
+          return;
+        }
+        if (data.employee) createdEmp = data.employee;
+      } catch {
+        // Salva localmente mesmo offline
+      }
+    }
+
+    const pinHash = await hashLocalPin(pin);
+    saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
+    els.registerForm.reset();
+    updateMobilePasswordMeter('');
+    completeMobileLogin(createdEmp);
+  });
+}
+
   renderOperatorState();
+  initMobileLogin();
   document.getElementById('btn-sync-operators')?.addEventListener('click', loadOperatorsFromDesktop);
   els.operatorSelect?.addEventListener('change', () => {
     const id = els.operatorSelect.value;
     if (!id) {
       activeOperator = null;
       localStorage.removeItem('rsdev_active_operator');
-      renderOperatorState();
+    function updateMobilePasswordMeter(value) {
+  if (!els.mobilePwFill || !els.mobilePwLabel) return;
+  const v = String(value || '');
+  if (!v) {
+    els.mobilePwFill.style.width = '0%';
+    els.mobilePwLabel.textContent = 'Força da senha: -';
+    return;
+  }
+  let score = 0;
+  if (v.length >= 4) score++;
+  if (v.length >= 8) score++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+
+  if (score <= 2) {
+    els.mobilePwFill.style.width = '33%';
+    els.mobilePwFill.style.backgroundColor = '#ef4444';
+    els.mobilePwLabel.textContent = 'Força da senha: Fraca';
+  } else if (score <= 3) {
+    els.mobilePwFill.style.width = '66%';
+    els.mobilePwFill.style.backgroundColor = '#f59e0b';
+    els.mobilePwLabel.textContent = 'Força da senha: Média';
+  } else {
+    els.mobilePwFill.style.width = '100%';
+    els.mobilePwFill.style.backgroundColor = '#10b981';
+    els.mobilePwLabel.textContent = 'Força da senha: Forte';
+  }
+}
+
+function getLocalEmployees() {
+  try {
+    return JSON.parse(localStorage.getItem('rsdev_local_employees') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalEmployees(list) {
+  localStorage.setItem('rsdev_local_employees', JSON.stringify(list));
+}
+
+async function hashLocalPin(pin) {
+  const clean = String(pin || '');
+  if (!clean) return '';
+  if (window.crypto?.subtle) {
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`rsdev:${clean}`));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return btoa(unescape(encodeURIComponent(`rsdev:${clean}`)));
+}
+
+function applyDeviceRegistrationLock() {
+  // Mantém sempre a aba Cadastrar visível; duplicidade é bloqueada por CPF/matrícula
+  document.querySelector('[data-mobile-auth="register"]')?.classList.remove('hidden');
+}
+
+function initMobileLogin() {
+  // Sempre exige login ao abrir o aplicativo
+  els.loginScreen?.classList.remove('hidden');
+  els.btnMobileLogout?.classList.add('hidden');
+  applyDeviceRegistrationLock();
+
+  document.querySelectorAll('[data-mobile-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mobile-auth]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isLogin = btn.dataset.mobileAuth === 'login';
+      els.loginForm?.classList.toggle('hidden', !isLogin);
+      els.registerForm?.classList.toggle('hidden', isLogin);
+      document.getElementById('mobile-recovery-form')?.classList.add('hidden');
+      els.loginError?.classList.add('hidden');
+    });
+  });
+
+  // Fluxo de recuperação de senha por CPF ou Matrícula
+  const recForm = document.getElementById('mobile-recovery-form');
+  const recStepDoc = document.getElementById('rec-step-doc');
+  const recStepReset = document.getElementById('rec-step-reset');
+  const recDocInput = document.getElementById('rec-doc');
+  const recNewPinInput = document.getElementById('rec-new-pin');
+  const recEmpLabel = document.getElementById('rec-emp-label');
+  let recoveryTargetDoc = '';
+
+  recNewPinInput?.addEventListener('input', (e) => {
+    const fill = document.getElementById('rec-pw-fill');
+    const label = document.getElementById('rec-pw-label');
+    if (!fill || !label) return;
+    const v = String(e.target.value || '');
+    if (!v) {
+      fill.style.width = '0%';
+      label.textContent = 'Força da senha: -';
+      return;
+    }
+    let score = 0;
+    if (v.length >= 4) score++;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    if (score <= 2) {
+      fill.style.width = '33%';
+      fill.style.backgroundColor = '#ef4444';
+      label.textContent = 'Força da senha: Fraca';
+    } else if (score <= 3) {
+      fill.style.width = '66%';
+      fill.style.backgroundColor = '#f59e0b';
+      label.textContent = 'Força da senha: Média';
+    } else {
+      fill.style.width = '100%';
+      fill.style.backgroundColor = '#10b981';
+      label.textContent = 'Força da senha: Forte';
+    }
+  });
+
+  document.getElementById('btn-open-recovery')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.add('hidden');
+    els.loginForm?.classList.add('hidden');
+    els.registerForm?.classList.add('hidden');
+    recForm?.classList.remove('hidden');
+    recStepDoc?.classList.remove('hidden');
+    recStepReset?.classList.add('hidden');
+    els.loginError?.classList.add('hidden');
+    if (recDocInput) recDocInput.value = '';
+    if (recNewPinInput) recNewPinInput.value = '';
+    recDocInput?.focus();
+  });
+
+  document.getElementById('btn-rec-back')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    els.loginError?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-rec-check')?.addEventListener('click', async () => {
+    const rawDoc = (recDocInput?.value || '').trim();
+    if (!rawDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Informe seu CPF ou matrícula para recuperar a senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    const q = rawDoc.toLowerCase();
+    const qDigits = rawDoc.replace(/\D/g, '');
+    let foundName = '';
+
+    // 1. Busca instantânea nos funcionários cadastrados no aparelho
+    const localEmp = getLocalEmployees().find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+    if (localEmp) foundName = localEmp.nome;
+
+    // 2. Se não encontrou localmente, consulta o Desktop com timeout rápido (1.5s)
+    if (!foundName && state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/check-recovery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: rawDoc }),
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.nome) foundName = data.nome;
+      } catch {
+        // Ignora timeout/offline
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    if (!foundName) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'CPF ou matrícula não encontrado no sistema.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    recoveryTargetDoc = rawDoc;
+    if (recEmpLabel) recEmpLabel.textContent = `Cadastro localizado: ${foundName}`;
+    recStepDoc?.classList.add('hidden');
+    recStepReset?.classList.remove('hidden');
+    recNewPinInput?.focus();
+  });
+
+  document.getElementById('btn-rec-save')?.addEventListener('click', async () => {
+    const newPin = (recNewPinInput?.value || '').trim();
+    if (!newPin || !recoveryTargetDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Digite a nova senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const q = recoveryTargetDoc.toLowerCase();
+    const qDigits = recoveryTargetDoc.replace(/\D/g, '');
+    const newHash = await hashLocalPin(newPin);
+    const localList = getLocalEmployees().map((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const match =
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits);
+      return match ? { ...o, pinHash: newHash } : o;
+    });
+    saveLocalEmployees(localList);
+
+    if (state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        await fetch(`${state.serverUrl}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: recoveryTargetDoc, newPin }),
+          signal: ctrl.signal,
+        });
+      } catch {
+        // Atualizado localmente
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    if (els.loginUser) els.loginUser.value = recoveryTargetDoc;
+    if (els.loginPin) els.loginPin.value = '';
+    if (els.loginError) {
+      els.loginError.style.color = '#34d399';
+      els.loginError.textContent = 'Senha alterada com sucesso! Faça login com a nova senha.';
+      els.loginError.classList.remove('hidden');
+    }
+    if (els.updatedModal && els.updatedModalInfo) {
+      const titleEl = els.updatedModal.querySelector('h3');
+      if (titleEl) titleEl.textContent = 'RSDev • Senha Atualizada';
+      els.updatedModalInfo.innerHTML =
+        `Sua senha foi atualizada com sucesso!<br><br>` +
+        `Você já pode entrar no sistema com a nova senha.`;
+      els.updatedModal.classList.remove('hidden');
+    }
+    showToast('Senha atualizada com sucesso!');
+    els.loginPin?.focus();
+  });
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.togglePw);
+      if (!target) return;
+      const show = target.type === 'password';
+      target.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁️';
+    });
+  });
+
+  els.regPin?.addEventListener('input', (e) => {
+    updateMobilePasswordMeter(e.target.value);
+  });
+
+  els.btnMobileLogout?.addEventListener('click', () => {
+    applyDeviceRegistrationLock();
+    els.loginScreen?.classList.remove('hidden');
+    els.btnMobileLogout?.classList.add('hidden');
+    if (els.loginPin) els.loginPin.value = '';
+  });
+
+  const completeMobileLogin = (op) => {
+    activeOperator = op;
+    localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+    if (op && op.id !== 'ADMIN') {
+      localStorage.setItem('rsdev_device_registered', '1');
+      applyDeviceRegistrationLock();
+    }
+    renderOperatorState();
+    els.loginScreen?.classList.add('hidden');
+    els.btnMobileLogout?.classList.remove('hidden');
+    showToast(`Bem-vindo, ${activeOperator.nome}!`);
+  };
+
+  els.loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const userRaw = (els.loginUser?.value || '').trim();
+    const pinRaw = (els.loginPin?.value || '').trim();
+    if (!userRaw) return;
+
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    // 1. Validação no servidor Desktop (quando conectado)
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: userRaw, pin: pinRaw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.operator) {
+          completeMobileLogin(data.operator);
+          return;
+        }
+      } catch {
+        // Continua para validação local
+      }
+    }
+
+    // 2. Validação local (funcionários cadastrados no celular + admin)
+    const q = userRaw.toLowerCase();
+    const qDigits = userRaw.replace(/\D/g, '');
+    const localList = getLocalEmployees();
+    const localEmp = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+
+    if (localEmp) {
+      const pinHash = await hashLocalPin(pinRaw);
+      if (localEmp.pinHash && localEmp.pinHash !== pinHash) {
+        if (els.loginError) {
+          els.loginError.style.color = '#f87171';
+          els.loginError.textContent = 'Senha incorreta para este funcionário.';
+          els.loginError.classList.remove('hidden');
+        }
+        return;
+      }
+      completeMobileLogin({ id: localEmp.id, nome: localEmp.nome, matricula: localEmp.matricula, cargo: localEmp.cargo });
+      return;
+    }
+
+    if (q === 'admin' && pinRaw === '1234') {
+      completeMobileLogin({ id: 'ADMIN', nome: 'Administrador', matricula: 'admin', cargo: 'Gestão' });
+      return;
+    }
+
+    if (els.loginError) {
+      els.loginError.style.color = '#f87171';
+      els.loginError.textContent = 'Usuário ou senha inválidos. Cadastre-se na aba Cadastrar.';
+      els.loginError.classList.remove('hidden');
+    }
+  });
+
+  els.registerForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nome = (els.regName?.value || '').trim();
+    const docRaw = (els.regDoc?.value || '').trim();
+    const pin = (els.regPin?.value || '').trim();
+    const docDigits = docRaw.replace(/\D/g, '');
+    const isCpf = docDigits.length === 11;
+
+    if (!nome || !docRaw || !pin) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Preencha nome, CPF/matrícula e sua senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Impede cadastro duplicado localmente
+    const localList = getLocalEmployees();
+    const dup = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const oMat = String(o.matricula || '').toLowerCase();
+      return (isCpf && oCpf === docDigits) || (!isCpf && oMat === docRaw.toLowerCase());
+    });
+    if (dup) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = `Funcionário já cadastrado (${dup.nome}) com este CPF ou matrícula.`;
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    let createdEmp = {
+      id: `EMP-${Date.now()}`,
+      nome,
+      cpf: isCpf ? docDigits : '',
+      matricula: isCpf ? docDigits : docRaw,
+      cargo: 'Operador de Coletor',
+    };
+
+    // Envia para o servidor Desktop se estiver conectado
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/funcionarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome,
+            cpf: isCpf ? docDigits : '',
+            matricula: isCpf ? '' : docRaw,
+            pin,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (els.loginError) {
+            els.loginError.style.color = '#f87171';
+            els.loginError.textContent = data.error || 'Funcionário já cadastrado.';
+            els.loginError.classList.remove('hidden');
+          }
+          return;
+        }
+        if (data.employee) createdEmp = data.employee;
+      } catch {
+        // Salva localmente mesmo offline
+      }
+    }
+
+    const pinHash = await hashLocalPin(pin);
+    saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
+    els.registerForm.reset();
+    updateMobilePasswordMeter('');
+    completeMobileLogin(createdEmp);
+  });
+}
+
+  renderOperatorState();
+  initMobileLogin();
       return;
     }
     const found = desktopOperators.find((o) => o.id === id);
@@ -1541,13 +2852,889 @@ async function loadOperatorsFromDesktop() {
       const typed = prompt(`Digite o PIN de ${found.nome}:`);
       if (typed === null || typed.trim() !== String(found.pin)) {
         showToast('PIN incorreto.');
-        renderOperatorState();
+      function updateMobilePasswordMeter(value) {
+  if (!els.mobilePwFill || !els.mobilePwLabel) return;
+  const v = String(value || '');
+  if (!v) {
+    els.mobilePwFill.style.width = '0%';
+    els.mobilePwLabel.textContent = 'Força da senha: -';
+    return;
+  }
+  let score = 0;
+  if (v.length >= 4) score++;
+  if (v.length >= 8) score++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+
+  if (score <= 2) {
+    els.mobilePwFill.style.width = '33%';
+    els.mobilePwFill.style.backgroundColor = '#ef4444';
+    els.mobilePwLabel.textContent = 'Força da senha: Fraca';
+  } else if (score <= 3) {
+    els.mobilePwFill.style.width = '66%';
+    els.mobilePwFill.style.backgroundColor = '#f59e0b';
+    els.mobilePwLabel.textContent = 'Força da senha: Média';
+  } else {
+    els.mobilePwFill.style.width = '100%';
+    els.mobilePwFill.style.backgroundColor = '#10b981';
+    els.mobilePwLabel.textContent = 'Força da senha: Forte';
+  }
+}
+
+function getLocalEmployees() {
+  try {
+    return JSON.parse(localStorage.getItem('rsdev_local_employees') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalEmployees(list) {
+  localStorage.setItem('rsdev_local_employees', JSON.stringify(list));
+}
+
+async function hashLocalPin(pin) {
+  const clean = String(pin || '');
+  if (!clean) return '';
+  if (window.crypto?.subtle) {
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`rsdev:${clean}`));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return btoa(unescape(encodeURIComponent(`rsdev:${clean}`)));
+}
+
+function applyDeviceRegistrationLock() {
+  // Mantém sempre a aba Cadastrar visível; duplicidade é bloqueada por CPF/matrícula
+  document.querySelector('[data-mobile-auth="register"]')?.classList.remove('hidden');
+}
+
+function initMobileLogin() {
+  // Sempre exige login ao abrir o aplicativo
+  els.loginScreen?.classList.remove('hidden');
+  els.btnMobileLogout?.classList.add('hidden');
+  applyDeviceRegistrationLock();
+
+  document.querySelectorAll('[data-mobile-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mobile-auth]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isLogin = btn.dataset.mobileAuth === 'login';
+      els.loginForm?.classList.toggle('hidden', !isLogin);
+      els.registerForm?.classList.toggle('hidden', isLogin);
+      document.getElementById('mobile-recovery-form')?.classList.add('hidden');
+      els.loginError?.classList.add('hidden');
+    });
+  });
+
+  // Fluxo de recuperação de senha por CPF ou Matrícula
+  const recForm = document.getElementById('mobile-recovery-form');
+  const recStepDoc = document.getElementById('rec-step-doc');
+  const recStepReset = document.getElementById('rec-step-reset');
+  const recDocInput = document.getElementById('rec-doc');
+  const recNewPinInput = document.getElementById('rec-new-pin');
+  const recEmpLabel = document.getElementById('rec-emp-label');
+  let recoveryTargetDoc = '';
+
+  recNewPinInput?.addEventListener('input', (e) => {
+    const fill = document.getElementById('rec-pw-fill');
+    const label = document.getElementById('rec-pw-label');
+    if (!fill || !label) return;
+    const v = String(e.target.value || '');
+    if (!v) {
+      fill.style.width = '0%';
+      label.textContent = 'Força da senha: -';
+      return;
+    }
+    let score = 0;
+    if (v.length >= 4) score++;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    if (score <= 2) {
+      fill.style.width = '33%';
+      fill.style.backgroundColor = '#ef4444';
+      label.textContent = 'Força da senha: Fraca';
+    } else if (score <= 3) {
+      fill.style.width = '66%';
+      fill.style.backgroundColor = '#f59e0b';
+      label.textContent = 'Força da senha: Média';
+    } else {
+      fill.style.width = '100%';
+      fill.style.backgroundColor = '#10b981';
+      label.textContent = 'Força da senha: Forte';
+    }
+  });
+
+  document.getElementById('btn-open-recovery')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.add('hidden');
+    els.loginForm?.classList.add('hidden');
+    els.registerForm?.classList.add('hidden');
+    recForm?.classList.remove('hidden');
+    recStepDoc?.classList.remove('hidden');
+    recStepReset?.classList.add('hidden');
+    els.loginError?.classList.add('hidden');
+    if (recDocInput) recDocInput.value = '';
+    if (recNewPinInput) recNewPinInput.value = '';
+    recDocInput?.focus();
+  });
+
+  document.getElementById('btn-rec-back')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    els.loginError?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-rec-check')?.addEventListener('click', async () => {
+    const rawDoc = (recDocInput?.value || '').trim();
+    if (!rawDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Informe seu CPF ou matrícula para recuperar a senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    const q = rawDoc.toLowerCase();
+    const qDigits = rawDoc.replace(/\D/g, '');
+    let foundName = '';
+
+    // 1. Busca instantânea nos funcionários cadastrados no aparelho
+    const localEmp = getLocalEmployees().find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+    if (localEmp) foundName = localEmp.nome;
+
+    // 2. Se não encontrou localmente, consulta o Desktop com timeout rápido (1.5s)
+    if (!foundName && state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/check-recovery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: rawDoc }),
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.nome) foundName = data.nome;
+      } catch {
+        // Ignora timeout/offline
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    if (!foundName) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'CPF ou matrícula não encontrado no sistema.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    recoveryTargetDoc = rawDoc;
+    if (recEmpLabel) recEmpLabel.textContent = `Cadastro localizado: ${foundName}`;
+    recStepDoc?.classList.add('hidden');
+    recStepReset?.classList.remove('hidden');
+    recNewPinInput?.focus();
+  });
+
+  document.getElementById('btn-rec-save')?.addEventListener('click', async () => {
+    const newPin = (recNewPinInput?.value || '').trim();
+    if (!newPin || !recoveryTargetDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Digite a nova senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const q = recoveryTargetDoc.toLowerCase();
+    const qDigits = recoveryTargetDoc.replace(/\D/g, '');
+    const newHash = await hashLocalPin(newPin);
+    const localList = getLocalEmployees().map((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const match =
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits);
+      return match ? { ...o, pinHash: newHash } : o;
+    });
+    saveLocalEmployees(localList);
+
+    if (state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        await fetch(`${state.serverUrl}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: recoveryTargetDoc, newPin }),
+          signal: ctrl.signal,
+        });
+      } catch {
+        // Atualizado localmente
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    if (els.loginUser) els.loginUser.value = recoveryTargetDoc;
+    if (els.loginPin) els.loginPin.value = '';
+    if (els.loginError) {
+      els.loginError.style.color = '#34d399';
+      els.loginError.textContent = 'Senha alterada com sucesso! Faça login com a nova senha.';
+      els.loginError.classList.remove('hidden');
+    }
+    if (els.updatedModal && els.updatedModalInfo) {
+      const titleEl = els.updatedModal.querySelector('h3');
+      if (titleEl) titleEl.textContent = 'RSDev • Senha Atualizada';
+      els.updatedModalInfo.innerHTML =
+        `Sua senha foi atualizada com sucesso!<br><br>` +
+        `Você já pode entrar no sistema com a nova senha.`;
+      els.updatedModal.classList.remove('hidden');
+    }
+    showToast('Senha atualizada com sucesso!');
+    els.loginPin?.focus();
+  });
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.togglePw);
+      if (!target) return;
+      const show = target.type === 'password';
+      target.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁️';
+    });
+  });
+
+  els.regPin?.addEventListener('input', (e) => {
+    updateMobilePasswordMeter(e.target.value);
+  });
+
+  els.btnMobileLogout?.addEventListener('click', () => {
+    applyDeviceRegistrationLock();
+    els.loginScreen?.classList.remove('hidden');
+    els.btnMobileLogout?.classList.add('hidden');
+    if (els.loginPin) els.loginPin.value = '';
+  });
+
+  const completeMobileLogin = (op) => {
+    activeOperator = op;
+    localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+    if (op && op.id !== 'ADMIN') {
+      localStorage.setItem('rsdev_device_registered', '1');
+      applyDeviceRegistrationLock();
+    }
+    renderOperatorState();
+    els.loginScreen?.classList.add('hidden');
+    els.btnMobileLogout?.classList.remove('hidden');
+    showToast(`Bem-vindo, ${activeOperator.nome}!`);
+  };
+
+  els.loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const userRaw = (els.loginUser?.value || '').trim();
+    const pinRaw = (els.loginPin?.value || '').trim();
+    if (!userRaw) return;
+
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    // 1. Validação no servidor Desktop (quando conectado)
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: userRaw, pin: pinRaw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.operator) {
+          completeMobileLogin(data.operator);
+          return;
+        }
+      } catch {
+        // Continua para validação local
+      }
+    }
+
+    // 2. Validação local (funcionários cadastrados no celular + admin)
+    const q = userRaw.toLowerCase();
+    const qDigits = userRaw.replace(/\D/g, '');
+    const localList = getLocalEmployees();
+    const localEmp = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+
+    if (localEmp) {
+      const pinHash = await hashLocalPin(pinRaw);
+      if (localEmp.pinHash && localEmp.pinHash !== pinHash) {
+        if (els.loginError) {
+          els.loginError.style.color = '#f87171';
+          els.loginError.textContent = 'Senha incorreta para este funcionário.';
+          els.loginError.classList.remove('hidden');
+        }
+        return;
+      }
+      completeMobileLogin({ id: localEmp.id, nome: localEmp.nome, matricula: localEmp.matricula, cargo: localEmp.cargo });
+      return;
+    }
+
+    if (q === 'admin' && pinRaw === '1234') {
+      completeMobileLogin({ id: 'ADMIN', nome: 'Administrador', matricula: 'admin', cargo: 'Gestão' });
+      return;
+    }
+
+    if (els.loginError) {
+      els.loginError.style.color = '#f87171';
+      els.loginError.textContent = 'Usuário ou senha inválidos. Cadastre-se na aba Cadastrar.';
+      els.loginError.classList.remove('hidden');
+    }
+  });
+
+  els.registerForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nome = (els.regName?.value || '').trim();
+    const docRaw = (els.regDoc?.value || '').trim();
+    const pin = (els.regPin?.value || '').trim();
+    const docDigits = docRaw.replace(/\D/g, '');
+    const isCpf = docDigits.length === 11;
+
+    if (!nome || !docRaw || !pin) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Preencha nome, CPF/matrícula e sua senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Impede cadastro duplicado localmente
+    const localList = getLocalEmployees();
+    const dup = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const oMat = String(o.matricula || '').toLowerCase();
+      return (isCpf && oCpf === docDigits) || (!isCpf && oMat === docRaw.toLowerCase());
+    });
+    if (dup) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = `Funcionário já cadastrado (${dup.nome}) com este CPF ou matrícula.`;
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    let createdEmp = {
+      id: `EMP-${Date.now()}`,
+      nome,
+      cpf: isCpf ? docDigits : '',
+      matricula: isCpf ? docDigits : docRaw,
+      cargo: 'Operador de Coletor',
+    };
+
+    // Envia para o servidor Desktop se estiver conectado
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/funcionarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome,
+            cpf: isCpf ? docDigits : '',
+            matricula: isCpf ? '' : docRaw,
+            pin,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (els.loginError) {
+            els.loginError.style.color = '#f87171';
+            els.loginError.textContent = data.error || 'Funcionário já cadastrado.';
+            els.loginError.classList.remove('hidden');
+          }
+          return;
+        }
+        if (data.employee) createdEmp = data.employee;
+      } catch {
+        // Salva localmente mesmo offline
+      }
+    }
+
+    const pinHash = await hashLocalPin(pin);
+    saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
+    els.registerForm.reset();
+    updateMobilePasswordMeter('');
+    completeMobileLogin(createdEmp);
+  });
+}
+
+  renderOperatorState();
+  initMobileLogin();
         return;
       }
     }
     activeOperator = { id: found.id, nome: found.nome, matricula: found.matricula, cargo: found.cargo };
     localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+  function updateMobilePasswordMeter(value) {
+  if (!els.mobilePwFill || !els.mobilePwLabel) return;
+  const v = String(value || '');
+  if (!v) {
+    els.mobilePwFill.style.width = '0%';
+    els.mobilePwLabel.textContent = 'Força da senha: -';
+    return;
+  }
+  let score = 0;
+  if (v.length >= 4) score++;
+  if (v.length >= 8) score++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+
+  if (score <= 2) {
+    els.mobilePwFill.style.width = '33%';
+    els.mobilePwFill.style.backgroundColor = '#ef4444';
+    els.mobilePwLabel.textContent = 'Força da senha: Fraca';
+  } else if (score <= 3) {
+    els.mobilePwFill.style.width = '66%';
+    els.mobilePwFill.style.backgroundColor = '#f59e0b';
+    els.mobilePwLabel.textContent = 'Força da senha: Média';
+  } else {
+    els.mobilePwFill.style.width = '100%';
+    els.mobilePwFill.style.backgroundColor = '#10b981';
+    els.mobilePwLabel.textContent = 'Força da senha: Forte';
+  }
+}
+
+function getLocalEmployees() {
+  try {
+    return JSON.parse(localStorage.getItem('rsdev_local_employees') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalEmployees(list) {
+  localStorage.setItem('rsdev_local_employees', JSON.stringify(list));
+}
+
+async function hashLocalPin(pin) {
+  const clean = String(pin || '');
+  if (!clean) return '';
+  if (window.crypto?.subtle) {
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`rsdev:${clean}`));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return btoa(unescape(encodeURIComponent(`rsdev:${clean}`)));
+}
+
+function applyDeviceRegistrationLock() {
+  // Mantém sempre a aba Cadastrar visível; duplicidade é bloqueada por CPF/matrícula
+  document.querySelector('[data-mobile-auth="register"]')?.classList.remove('hidden');
+}
+
+function initMobileLogin() {
+  // Sempre exige login ao abrir o aplicativo
+  els.loginScreen?.classList.remove('hidden');
+  els.btnMobileLogout?.classList.add('hidden');
+  applyDeviceRegistrationLock();
+
+  document.querySelectorAll('[data-mobile-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mobile-auth]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isLogin = btn.dataset.mobileAuth === 'login';
+      els.loginForm?.classList.toggle('hidden', !isLogin);
+      els.registerForm?.classList.toggle('hidden', isLogin);
+      document.getElementById('mobile-recovery-form')?.classList.add('hidden');
+      els.loginError?.classList.add('hidden');
+    });
+  });
+
+  // Fluxo de recuperação de senha por CPF ou Matrícula
+  const recForm = document.getElementById('mobile-recovery-form');
+  const recStepDoc = document.getElementById('rec-step-doc');
+  const recStepReset = document.getElementById('rec-step-reset');
+  const recDocInput = document.getElementById('rec-doc');
+  const recNewPinInput = document.getElementById('rec-new-pin');
+  const recEmpLabel = document.getElementById('rec-emp-label');
+  let recoveryTargetDoc = '';
+
+  recNewPinInput?.addEventListener('input', (e) => {
+    const fill = document.getElementById('rec-pw-fill');
+    const label = document.getElementById('rec-pw-label');
+    if (!fill || !label) return;
+    const v = String(e.target.value || '');
+    if (!v) {
+      fill.style.width = '0%';
+      label.textContent = 'Força da senha: -';
+      return;
+    }
+    let score = 0;
+    if (v.length >= 4) score++;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    if (score <= 2) {
+      fill.style.width = '33%';
+      fill.style.backgroundColor = '#ef4444';
+      label.textContent = 'Força da senha: Fraca';
+    } else if (score <= 3) {
+      fill.style.width = '66%';
+      fill.style.backgroundColor = '#f59e0b';
+      label.textContent = 'Força da senha: Média';
+    } else {
+      fill.style.width = '100%';
+      fill.style.backgroundColor = '#10b981';
+      label.textContent = 'Força da senha: Forte';
+    }
+  });
+
+  document.getElementById('btn-open-recovery')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.add('hidden');
+    els.loginForm?.classList.add('hidden');
+    els.registerForm?.classList.add('hidden');
+    recForm?.classList.remove('hidden');
+    recStepDoc?.classList.remove('hidden');
+    recStepReset?.classList.add('hidden');
+    els.loginError?.classList.add('hidden');
+    if (recDocInput) recDocInput.value = '';
+    if (recNewPinInput) recNewPinInput.value = '';
+    recDocInput?.focus();
+  });
+
+  document.getElementById('btn-rec-back')?.addEventListener('click', () => {
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    els.loginError?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-rec-check')?.addEventListener('click', async () => {
+    const rawDoc = (recDocInput?.value || '').trim();
+    if (!rawDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Informe seu CPF ou matrícula para recuperar a senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    const q = rawDoc.toLowerCase();
+    const qDigits = rawDoc.replace(/\D/g, '');
+    let foundName = '';
+
+    // 1. Busca instantânea nos funcionários cadastrados no aparelho
+    const localEmp = getLocalEmployees().find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+    if (localEmp) foundName = localEmp.nome;
+
+    // 2. Se não encontrou localmente, consulta o Desktop com timeout rápido (1.5s)
+    if (!foundName && state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/check-recovery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: rawDoc }),
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.nome) foundName = data.nome;
+      } catch {
+        // Ignora timeout/offline
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    if (!foundName) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'CPF ou matrícula não encontrado no sistema.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    recoveryTargetDoc = rawDoc;
+    if (recEmpLabel) recEmpLabel.textContent = `Cadastro localizado: ${foundName}`;
+    recStepDoc?.classList.add('hidden');
+    recStepReset?.classList.remove('hidden');
+    recNewPinInput?.focus();
+  });
+
+  document.getElementById('btn-rec-save')?.addEventListener('click', async () => {
+    const newPin = (recNewPinInput?.value || '').trim();
+    if (!newPin || !recoveryTargetDoc) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Digite a nova senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const q = recoveryTargetDoc.toLowerCase();
+    const qDigits = recoveryTargetDoc.replace(/\D/g, '');
+    const newHash = await hashLocalPin(newPin);
+    const localList = getLocalEmployees().map((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const match =
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits);
+      return match ? { ...o, pinHash: newHash } : o;
+    });
+    saveLocalEmployees(localList);
+
+    if (state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        await fetch(`${state.serverUrl}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: recoveryTargetDoc, newPin }),
+          signal: ctrl.signal,
+        });
+      } catch {
+        // Atualizado localmente
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    document.getElementById('mobile-auth-tabs')?.classList.remove('hidden');
+    recForm?.classList.add('hidden');
+    els.loginForm?.classList.remove('hidden');
+    if (els.loginUser) els.loginUser.value = recoveryTargetDoc;
+    if (els.loginPin) els.loginPin.value = '';
+    if (els.loginError) {
+      els.loginError.style.color = '#34d399';
+      els.loginError.textContent = 'Senha alterada com sucesso! Faça login com a nova senha.';
+      els.loginError.classList.remove('hidden');
+    }
+    if (els.updatedModal && els.updatedModalInfo) {
+      const titleEl = els.updatedModal.querySelector('h3');
+      if (titleEl) titleEl.textContent = 'RSDev • Senha Atualizada';
+      els.updatedModalInfo.innerHTML =
+        `Sua senha foi atualizada com sucesso!<br><br>` +
+        `Você já pode entrar no sistema com a nova senha.`;
+      els.updatedModal.classList.remove('hidden');
+    }
+    showToast('Senha atualizada com sucesso!');
+    els.loginPin?.focus();
+  });
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.togglePw);
+      if (!target) return;
+      const show = target.type === 'password';
+      target.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁️';
+    });
+  });
+
+  els.regPin?.addEventListener('input', (e) => {
+    updateMobilePasswordMeter(e.target.value);
+  });
+
+  els.btnMobileLogout?.addEventListener('click', () => {
+    applyDeviceRegistrationLock();
+    els.loginScreen?.classList.remove('hidden');
+    els.btnMobileLogout?.classList.add('hidden');
+    if (els.loginPin) els.loginPin.value = '';
+  });
+
+  const completeMobileLogin = (op) => {
+    activeOperator = op;
+    localStorage.setItem('rsdev_active_operator', JSON.stringify(activeOperator));
+    if (op && op.id !== 'ADMIN') {
+      localStorage.setItem('rsdev_device_registered', '1');
+      applyDeviceRegistrationLock();
+    }
     renderOperatorState();
+    els.loginScreen?.classList.add('hidden');
+    els.btnMobileLogout?.classList.remove('hidden');
+    showToast(`Bem-vindo, ${activeOperator.nome}!`);
+  };
+
+  els.loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const userRaw = (els.loginUser?.value || '').trim();
+    const pinRaw = (els.loginPin?.value || '').trim();
+    if (!userRaw) return;
+
+    if (els.loginError) els.loginError.classList.add('hidden');
+
+    // 1. Validação no servidor Desktop (quando conectado)
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: userRaw, pin: pinRaw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.operator) {
+          completeMobileLogin(data.operator);
+          return;
+        }
+      } catch {
+        // Continua para validação local
+      }
+    }
+
+    // 2. Validação local (funcionários cadastrados no celular + admin)
+    const q = userRaw.toLowerCase();
+    const qDigits = userRaw.replace(/\D/g, '');
+    const localList = getLocalEmployees();
+    const localEmp = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      return (
+        String(o.matricula || '').toLowerCase() === q ||
+        String(o.nome || '').toLowerCase() === q ||
+        (qDigits && oCpf && oCpf === qDigits)
+      );
+    });
+
+    if (localEmp) {
+      const pinHash = await hashLocalPin(pinRaw);
+      if (localEmp.pinHash && localEmp.pinHash !== pinHash) {
+        if (els.loginError) {
+          els.loginError.style.color = '#f87171';
+          els.loginError.textContent = 'Senha incorreta para este funcionário.';
+          els.loginError.classList.remove('hidden');
+        }
+        return;
+      }
+      completeMobileLogin({ id: localEmp.id, nome: localEmp.nome, matricula: localEmp.matricula, cargo: localEmp.cargo });
+      return;
+    }
+
+    if (q === 'admin' && pinRaw === '1234') {
+      completeMobileLogin({ id: 'ADMIN', nome: 'Administrador', matricula: 'admin', cargo: 'Gestão' });
+      return;
+    }
+
+    if (els.loginError) {
+      els.loginError.style.color = '#f87171';
+      els.loginError.textContent = 'Usuário ou senha inválidos. Cadastre-se na aba Cadastrar.';
+      els.loginError.classList.remove('hidden');
+    }
+  });
+
+  els.registerForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nome = (els.regName?.value || '').trim();
+    const docRaw = (els.regDoc?.value || '').trim();
+    const pin = (els.regPin?.value || '').trim();
+    const docDigits = docRaw.replace(/\D/g, '');
+    const isCpf = docDigits.length === 11;
+
+    if (!nome || !docRaw || !pin) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Preencha nome, CPF/matrícula e sua senha.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Impede cadastro duplicado localmente
+    const localList = getLocalEmployees();
+    const dup = localList.find((o) => {
+      const oCpf = String(o.cpf || '').replace(/\D/g, '');
+      const oMat = String(o.matricula || '').toLowerCase();
+      return (isCpf && oCpf === docDigits) || (!isCpf && oMat === docRaw.toLowerCase());
+    });
+    if (dup) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = `Funcionário já cadastrado (${dup.nome}) com este CPF ou matrícula.`;
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    let createdEmp = {
+      id: `EMP-${Date.now()}`,
+      nome,
+      cpf: isCpf ? docDigits : '',
+      matricula: isCpf ? docDigits : docRaw,
+      cargo: 'Operador de Coletor',
+    };
+
+    // Envia para o servidor Desktop se estiver conectado
+    if (state.serverUrl) {
+      try {
+        const res = await fetch(`${state.serverUrl}/api/funcionarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome,
+            cpf: isCpf ? docDigits : '',
+            matricula: isCpf ? '' : docRaw,
+            pin,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (els.loginError) {
+            els.loginError.style.color = '#f87171';
+            els.loginError.textContent = data.error || 'Funcionário já cadastrado.';
+            els.loginError.classList.remove('hidden');
+          }
+          return;
+        }
+        if (data.employee) createdEmp = data.employee;
+      } catch {
+        // Salva localmente mesmo offline
+      }
+    }
+
+    const pinHash = await hashLocalPin(pin);
+    saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
+    els.registerForm.reset();
+    updateMobilePasswordMeter('');
+    completeMobileLogin(createdEmp);
+  });
+}
+
+  renderOperatorState();
+  initMobileLogin();
     showToast(`Operador selecionado: ${found.nome}`);
   });
 
@@ -1674,10 +3861,43 @@ async function startUpdateDownload(apkUrl) {
   }
 }
 
+let autoUpdateTriggeredVersion = '';
+
 async function runUpdateCheck(manual = false) {
   try {
     if (manual) showToast('Verificando atualizações...');
-    const info = await checkForAppUpdate();
+    let info = null;
+    try {
+      info = await checkForAppUpdate();
+    } catch {
+      info = { hasUpdate: false, offline: !navigator.onLine, currentVersion: APP_VERSION, latestVersion: APP_VERSION };
+    }
+
+    // Também consulta o servidor Desktop conectado para manter celular e Desktop na mesma versão
+    if (state.serverUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const res = await fetch(`${state.serverUrl}/api/app/version`, { cache: 'no-store', signal: ctrl.signal });
+        if (res.ok) {
+          const desktopVer = await res.json();
+          if (desktopVer?.version && compareVersions(desktopVer.version, info.latestVersion || APP_VERSION) > 0) {
+            info = {
+              hasUpdate: compareVersions(desktopVer.version, APP_VERSION) > 0,
+              offline: false,
+              currentVersion: APP_VERSION,
+              latestVersion: desktopVer.version,
+              apkUrl: desktopVer.apkUrl || info.apkUrl,
+              notes: desktopVer.notes || 'Nova versão disponível',
+            };
+          }
+        }
+      } catch {
+        // Ignora se Desktop não estiver conectado
+      } finally {
+        clearTimeout(timer);
+      }
+    }
 
     if (info.offline) {
       if (manual) showToast('Conecte-se à internet para verificar atualizações.');
@@ -1697,6 +3917,7 @@ async function runUpdateCheck(manual = false) {
       els.btnDownloadApk.classList.remove('hidden');
 
       els.updateModalInfo.innerHTML =
+        `Versão atual: <strong>v${escapeHtml(info.currentVersion)}</strong><br>` +
         `Nova versão: <strong>v${escapeHtml(info.latestVersion)}</strong><br>` +
         `<strong>Novidades:</strong> ${escapeHtml(info.notes)}`;
       els.btnModalDownload.dataset.apkUrl = info.apkUrl;
@@ -1705,6 +3926,12 @@ async function runUpdateCheck(manual = false) {
       els.btnModalDownload.textContent = 'Atualizar Agora';
       els.updateModal.classList.remove('hidden');
       notifySystem('RSDev • Nova atualização', `Versão v${info.latestVersion} disponível.`);
+
+      // No APK instalado no celular, inicia o download da atualização automaticamente
+      if (window.Capacitor && autoUpdateTriggeredVersion !== info.latestVersion && info.apkUrl) {
+        autoUpdateTriggeredVersion = info.latestVersion;
+        startUpdateDownload(info.apkUrl);
+      }
     } else {
       els.appVersion.classList.remove('has-update');
       els.updateStatusText.innerHTML = `Versão instalada: <strong>v${info.currentVersion}</strong> (atualizado)`;
@@ -1769,6 +3996,10 @@ if ('serviceWorker' in navigator && !window.Capacitor) {
 if (els.appVersion) {
   els.appVersion.textContent = `v${APP_VERSION}`;
 }
+const loginVerEl = document.getElementById('login-app-version');
+if (loginVerEl) {
+  loginVerEl.textContent = `v${APP_VERSION}`;
+}
 if (els.updateCurrentVersion) {
   els.updateCurrentVersion.textContent = `v${APP_VERSION}`;
 }
@@ -1781,3 +4012,4 @@ refreshServerConnection();
 setInterval(refreshServerConnection, 15000);
 checkPostUpdatePopup();
 runUpdateCheck(false);
+setInterval(() => runUpdateCheck(false), 60000);

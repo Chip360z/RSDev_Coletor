@@ -116,6 +116,7 @@ export function buildAuditRows(catalog = {}, counts = {}) {
       photo: cnt?.customPhoto || cat?.photo || '',
       location: cnt?.location || cat?.location || '',
       category: cnt?.category || cat?.category || (cnt?.customCompany === 'Hortifrúti' ? 'Hortifrúti' : 'Seco'),
+      unit: cnt?.unit || '',
       expected,
       counted,
       entries: cnt?.entries || 0,
@@ -123,6 +124,7 @@ export function buildAuditRows(catalog = {}, counts = {}) {
       fardos: cnt?.fardos || 0,
       diff,
       status,
+      operatorName: cnt?.operatorName || '',
       updatedAt: cnt?.updatedAt || null,
     });
   }
@@ -131,7 +133,7 @@ export function buildAuditRows(catalog = {}, counts = {}) {
 }
 
 export function exportAuditCsv(rows = [], delimiter = ';') {
-  const header = ['codigo', 'sku', 'descricao', 'categoria', 'localizacao', 'esperado', 'contado', 'entradas', 'saidas', 'fardos', 'diferenca', 'status'].join(delimiter);
+  const header = ['codigo', 'sku', 'descricao', 'categoria', 'localizacao', 'esperado', 'contado', 'entradas', 'saidas', 'fardos', 'diferenca', 'status', 'funcionario', 'data_hora'].join(delimiter);
   const body = (rows || []).map((r) =>
     [
       r.code,
@@ -146,6 +148,8 @@ export function exportAuditCsv(rows = [], delimiter = ';') {
       r.fardos || 0,
       r.diff,
       r.status,
+      `"${String(r.operatorName || '').replace(/"/g, '""')}"`,
+      r.updatedAt ? new Date(r.updatedAt).toLocaleString('pt-BR') : '',
     ].join(delimiter)
   );
   return [header, ...body].join('\n');

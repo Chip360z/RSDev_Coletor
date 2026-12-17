@@ -2,10 +2,12 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { exec } from 'node:child_process';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DESKTOP_DIR = path.resolve('desktop');
+const WWW_DIR = path.resolve('www');
 const ASSETS_DIR = path.resolve('www', 'assets');
 const DATA_DIR = path.join(DESKTOP_DIR, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
@@ -42,6 +44,40 @@ function broadcastDesktopEvent(type, payload = {}) {
       sseClients.delete(client);
     }
   }
+}
+
+function hashSecret(secret) {
+  const clean = String(secret || '');
+  if (!clean) return '';
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(clean, salt, 32).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifySecret(secret, storedHash, legacyPlain = '') {
+  const clean = String(secret || '');
+  if (storedHash && storedHash.includes(':')) {
+    const [salt, keyHex] = storedHash.split(':');
+    const derived = crypto.scryptSync(clean, salt, 32);
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    if (derived.length !== keyBuf.length) return false;
+    return crypto.timingSafeEqual(derived, keyBuf);
+  }
+  if (legacyPlain) return clean === String(legacyPlain);
+  return true;
+}
+
+function sanitizeEmployee(emp) {
+  return {
+    id: emp.id,
+    nome: emp.nome,
+    cpf: emp.cpf ? '🔒 Protegido' : '',
+    matricula: emp.matricula ? '🔒 Protegida' : '',
+    cargo: emp.cargo || 'Operador de Coletor',
+    ativo: emp.ativo !== false,
+    hasPin: Boolean(emp.pinHash || emp.pin),
+    createdAt: emp.createdAt,
+  };
 }
 
 function ensureDb() {
@@ -141,6 +177,12 @@ const server = http.createServer(async (req, res) => {
   const pathname = reqUrl.pathname;
 
   try {
+    // Versão atual do sistema para sincronizar com o app no celular
+    if (req.method === 'GET' && pathname === '/api/app/version') {
+      sendJson(res, 200, readSystemVersion());
+      return;
+    }
+
     // Ping rápido para o coletor detectar o servidor
     if (req.method === 'GET' && pathname === '/api/auditoria/ping') {
       sendJson(res, 200, { ok: true, service: 'RSDev-ColetorPro-Desktop' });
@@ -191,20 +233,117 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Lista funcionários ativos para o Coletor Mobile
+    // Login seguro (Desktop e Mobile) sem expor senhas
+    if (req.method === 'POST' && pathname === '/api/auth/login') {
+      const body = await readBody(req);
+      const rawUser = String(body.user || '').trim();
+      const pin = String(body.pin || '').trim();
+      const u = rawUser.toLowerCase();
+      const uDigits = rawUser.replace(/\D/g, '');
+
+      if (u === 'admin') {
+        if (pin !== '1234') {
+          sendJson(res, 401, { error: 'Senha incorreta (padrão admin: 1234).' });
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          operator: { id: 'ADMIN', nome: 'Administrador', matricula: 'admin', cargo: 'Gestão' },
+        });
+        return;
+      }
+
+      const db = readDb();
+      const emp = (db.employees || []).find((e) => {
+        if (e.ativo === false) return false;
+        const eCpf = String(e.cpf || '').replace(/\D/g, '');
+        return (
+          String(e.matricula || '').toLowerCase() === u ||
+          String(e.nome || '').toLowerCase() === u ||
+          (uDigits && eCpf && eCpf === uDigits)
+        );
+      });
+
+      if (!emp || !verifySecret(pin, emp.pinHash, emp.pin)) {
+        sendJson(res, 401, { error: 'Usuário, CPF, matrícula ou senha inválidos.' });
+        return;
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        operator: { id: emp.id, nome: emp.nome, matricula: emp.matricula, cargo: emp.cargo },
+      });
+      return;
+    }
+
+    // Verificar CPF ou Matrícula para recuperação de senha
+    if (req.method === 'POST' && pathname === '/api/auth/check-recovery') {
+      const body = await readBody(req);
+      const rawDoc = String(body.doc || '').trim();
+      const docLower = rawDoc.toLowerCase();
+      const docDigits = rawDoc.replace(/\D/g, '');
+      const db = readDb();
+      const emp = (db.employees || []).find((e) => {
+        if (e.ativo === false) return false;
+        const eCpf = String(e.cpf || '').replace(/\D/g, '');
+        return (
+          String(e.matricula || '').toLowerCase() === docLower ||
+          (docDigits && eCpf && eCpf === docDigits)
+        );
+      });
+      if (!emp) {
+        sendJson(res, 404, { error: 'CPF ou matrícula não encontrado.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, id: emp.id, nome: emp.nome });
+      return;
+    }
+
+    // Alterar senha após confirmar CPF ou Matrícula
+    if (req.method === 'POST' && pathname === '/api/auth/reset-password') {
+      const body = await readBody(req);
+      const rawDoc = String(body.doc || '').trim();
+      const newPin = String(body.newPin || '').trim();
+      const docLower = rawDoc.toLowerCase();
+      const docDigits = rawDoc.replace(/\D/g, '');
+      if (!newPin) {
+        sendJson(res, 400, { error: 'Informe a nova senha.' });
+        return;
+      }
+      const db = readDb();
+      const emp = (db.employees || []).find((e) => {
+        if (e.ativo === false) return false;
+        const eCpf = String(e.cpf || '').replace(/\D/g, '');
+        return (
+          String(e.matricula || '').toLowerCase() === docLower ||
+          (docDigits && eCpf && eCpf === docDigits)
+        );
+      });
+      if (!emp) {
+        sendJson(res, 404, { error: 'CPF ou matrícula não encontrado.' });
+        return;
+      }
+      emp.pinHash = hashSecret(newPin);
+      delete emp.pin;
+      writeDb(db);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // Lista funcionários ativos para o Coletor Mobile (sem expor senhas)
     if (req.method === 'GET' && pathname === '/api/funcionarios/ativos') {
       const db = readDb();
-      const ativos = (db.employees || []).filter((e) => e.ativo !== false);
+      const ativos = (db.employees || []).filter((e) => e.ativo !== false).map(sanitizeEmployee);
       sendJson(res, 200, { funcionarios: ativos });
       return;
     }
 
-    // Dados completos do painel Desktop
+    // Dados completos do painel Desktop (sem expor senhas)
     if (req.method === 'GET' && pathname === '/api/desktop/dados') {
       const db = readDb();
       const sys = readSystemVersion();
       sendJson(res, 200, {
-        employees: db.employees || [],
+        employees: (db.employees || []).map(sanitizeEmployee),
         catalog: db.catalog || [],
         audits: db.audits || [],
         serverIps: getLocalIps(),
@@ -216,10 +355,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Cadastrar funcionário
+    // Cadastrar funcionário (com validação de duplicidade por CPF ou Matrícula)
     if (req.method === 'POST' && pathname === '/api/funcionarios') {
       const body = await readBody(req);
       const nome = String(body.nome || '').trim();
+      const cpfRaw = String(body.cpf || '').trim();
+      const cpfDigits = cpfRaw.replace(/\D/g, '');
       const matricula = String(body.matricula || '').trim();
       const cargo = String(body.cargo || 'Operador de Coletor').trim();
       const pin = String(body.pin || '').trim();
@@ -229,19 +370,46 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      if (!cpfDigits && !matricula) {
+        sendJson(res, 400, { error: 'Informe o CPF ou a Matrícula do funcionário.' });
+        return;
+      }
+
+      if (cpfDigits && cpfDigits.length !== 11) {
+        sendJson(res, 400, { error: 'CPF inválido. Informe os 11 dígitos.' });
+        return;
+      }
+
       const db = readDb();
+      const employees = db.employees || [];
+      const duplicate = employees.find((e) => {
+        const eCpf = String(e.cpf || '').replace(/\D/g, '');
+        const eMat = String(e.matricula || '').trim().toLowerCase();
+        if (cpfDigits && eCpf && eCpf === cpfDigits) return true;
+        if (matricula && eMat && eMat === matricula.toLowerCase()) return true;
+        return false;
+      });
+
+      if (duplicate) {
+        sendJson(res, 409, {
+          error: `Funcionário já cadastrado (${duplicate.nome}) com este CPF ou matrícula.`,
+        });
+        return;
+      }
+
       const emp = {
         id: `EMP-${Date.now()}`,
         nome,
-        matricula: matricula || String((db.employees || []).length + 1).padStart(3, '0'),
+        cpf: cpfDigits,
+        matricula: matricula || cpfDigits,
         cargo,
-        pin,
+        pinHash: pin ? hashSecret(pin) : '',
         ativo: true,
         createdAt: new Date().toISOString(),
       };
-      db.employees = [emp, ...(db.employees || [])];
+      db.employees = [emp, ...employees];
       writeDb(db);
-      sendJson(res, 201, { ok: true, employee: emp });
+      sendJson(res, 201, { ok: true, employee: sanitizeEmployee(emp) });
       return;
     }
 
@@ -295,6 +463,30 @@ const server = http.createServer(async (req, res) => {
       const mime = ext === '.svg' ? 'image/svg+xml' : ext === '.png' ? 'image/png' : 'application/octet-stream';
       res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
       fs.createReadStream(assetPath).pipe(res);
+      return;
+    }
+
+    // Servir interface do Coletor (www) em /coletor/ para rodar também direto no PC
+    if (req.method === 'GET' && (pathname === '/coletor' || pathname.startsWith('/coletor/'))) {
+      const rel = pathname === '/coletor' || pathname === '/coletor/' ? 'index.html' : pathname.replace(/^\/coletor\//, '');
+      const safeRel = path.normalize(rel).replace(/^(\.\.[/\\])+/, '');
+      const filePath = path.join(WWW_DIR, safeRel);
+      if (!filePath.startsWith(WWW_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.writeHead(404);
+        res.end('Não encontrado');
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const mimeMap = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'application/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.png': 'image/png',
+      };
+      res.writeHead(200, { 'Content-Type': mimeMap[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      fs.createReadStream(filePath).pipe(res);
       return;
     }
 

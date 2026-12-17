@@ -1,5 +1,16 @@
 {
-  "employees": [],
+  "employees": [
+    {
+      "id": "EMP-1797469682183",
+      "nome": "Rodrigo cezar",
+      "cpf": "05762515770",
+      "matricula": "05762515770",
+      "cargo": "Auxiliar de estoque",
+      "pinHash": "894fbc1923b34bea268f9597ec48ebf3:ecefdffab822a2d1489d457bc8fbbc4dcc7f8d50af6fe599c04d153794f65b1d",
+      "ativo": true,
+      "createdAt": "2026-12-17T01:08:02.253Z"
+    }
+  ],
   "catalog": [],
   "audits": []
 }

@@ -5,6 +5,8 @@ android/local.properties
 .idea/
 *.apk
 *.aab
+*.exe
+dist-win/
 *.log
 .DS_Store
 Thumbs.db

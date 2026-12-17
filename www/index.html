@@ -28,6 +28,7 @@
         <div class="header-badges">
           <button type="button" id="app-version" class="badge badge-version" title="Verificar atualizações">v1.0.0</button>
           <span id="status-badge" class="badge badge-offline">Offline</span>
+          <button type="button" id="btn-mobile-logout" class="badge badge-version hidden" title="Sair">Sair</button>
         </div>
       </div>
       <div class="stats-bar">
@@ -57,10 +58,6 @@
           <div class="movement-bar" role="group" aria-label="Tipo de movimentação">
             <button type="button" class="movement-btn active" data-movement="entrada">➕ Entrada</button>
             <button type="button" class="movement-btn" data-movement="saida">➖ Saída</button>
-          </div>
-          <div class="movement-bar" role="group" aria-label="Categoria do produto">
-            <button type="button" class="scan-mode-btn active" data-product-category="Alimentação">🍽️ Alimentação</button>
-            <button type="button" class="scan-mode-btn" data-product-category="Seco">📦 Seco</button>
           </div>
           <div class="scan-row">
             <label for="location-input" class="field-label">Localização / Rua (opcional)</label>
@@ -249,7 +246,6 @@
           <input type="search" id="audit-search" class="input" placeholder="Buscar por código, SKU ou descrição..." />
           <div class="filter-pills">
             <button type="button" class="pill active" data-filter="all">Todos</button>
-            <button type="button" class="pill" data-filter="Alimentação">🍽️ Alimentação</button>
             <button type="button" class="pill" data-filter="Seco">📦 Seco</button>
             <button type="button" class="pill" data-filter="Hortifrúti">🥬 Hortifrúti</button>
             <button type="button" class="pill" data-filter="divergent">Divergentes</button>
@@ -351,6 +347,23 @@
             <button type="button" id="btn-check-update" class="btn btn-secondary">Verificar Atualização</button>
             <a id="btn-download-apk" class="btn btn-accent hidden" href="#" target="_blank" rel="noopener noreferrer">Baixar APK Novo</a>
           </div>
+          <div class="security-seals" aria-label="Selos de segurança RSDev">
+            <div class="seal-badge">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.5 12 22.8C16.6 21.5 20 16.8 20 11.5V5.5L12 2Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="1.8"/><path d="M9 12.2L11 14.2L15.5 9.7" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <strong>100% SEGURO</strong>
+              <span>Protegido</span>
+            </div>
+            <div class="seal-badge seal-cyan">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="#38bdf8" stroke-width="1.6"/></svg>
+              <strong>24H ATIVO</strong>
+              <span>Monitorado</span>
+            </div>
+            <div class="seal-badge seal-blue">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6" stroke-width="1.8"/><path d="M16 9A5 5 0 0 0 7.5 10.5M8 15A5 5 0 0 0 16.5 13.5" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <strong>ATUALIZADO</strong>
+              <span>Sempre Atual</span>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -378,6 +391,101 @@
         <span>Sincronizar</span>
       </button>
     </nav>
+
+    <!-- Tela de Login -->
+    <div id="login-screen" class="login-screen">
+      <div class="card login-card">
+        <div class="login-brand">
+          <img src="assets/rsdev-logo.svg" alt="RSDev" class="login-logo" />
+          <h2>RSDev • Acesso <span id="login-app-version" class="badge badge-version">v1.0.22</span></h2>
+          <p class="help-text" style="white-space: nowrap; font-size: 0.78rem;">Entre ou cadastre seu acesso ao coletor.</p>
+        </div>
+        <div id="mobile-auth-tabs" class="movement-bar" role="group" aria-label="Acesso">
+          <button type="button" class="scan-mode-btn active" data-mobile-auth="login">Entrar</button>
+          <button type="button" class="scan-mode-btn" data-mobile-auth="register">Cadastrar</button>
+        </div>
+        <form id="mobile-login-form">
+          <div class="scan-row">
+            <label for="login-user" class="field-label">Usuário, CPF ou Matrícula</label>
+            <input type="text" id="login-user" class="input" placeholder="Ex: admin, CPF ou 001" autocomplete="username" required />
+          </div>
+          <div class="scan-row">
+            <label for="login-pin" class="field-label">Senha / PIN</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="login-pin" class="input" placeholder="Senha oculta" autocomplete="current-password" />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="login-pin" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-accent btn-block mt-sm">Entrar no Sistema</button>
+          <button type="button" id="btn-open-recovery" class="btn btn-ghost btn-block btn-sm mt-sm">Esqueci minha senha / Recuperar</button>
+        </form>
+        <form id="mobile-register-form" class="hidden">
+          <div class="scan-row">
+            <label for="reg-name" class="field-label">Nome completo</label>
+            <input type="text" id="reg-name" class="input" placeholder="Ex: João Silva" required />
+          </div>
+          <div class="scan-row">
+            <label for="reg-doc" class="field-label">CPF ou Matrícula</label>
+            <input type="text" id="reg-doc" class="input" placeholder="CPF (11 dígitos) ou Matrícula" required />
+          </div>
+          <div class="scan-row">
+            <label for="reg-pin" class="field-label">Senha / PIN</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="reg-pin" class="input" placeholder="Crie uma senha" autocomplete="new-password" required />
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-pin" title="Mostrar/ocultar senha">👁️</button>
+            </div>
+            <div class="pw-meter">
+              <div class="pw-track"><div id="mobile-pw-fill" class="pw-fill"></div></div>
+              <span id="mobile-pw-label" class="pw-label">Força da senha: -</span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block mt-sm">Criar Cadastro</button>
+        </form>
+        <div id="mobile-recovery-form" class="hidden">
+          <div id="rec-step-doc">
+            <div class="scan-row">
+              <label for="rec-doc" class="field-label">Recuperação de Senha • CPF ou Matrícula</label>
+              <input type="text" id="rec-doc" class="input" placeholder="Digite seu CPF ou Matrícula" autocomplete="off" />
+            </div>
+            <button type="button" id="btn-rec-check" class="btn btn-primary btn-block mt-sm">Verificar Cadastro</button>
+          </div>
+          <div id="rec-step-reset" class="hidden">
+            <p id="rec-emp-label" class="help-text" style="color:#34d399; font-weight:600;"></p>
+            <div class="scan-row">
+              <label for="rec-new-pin" class="field-label">Nova Senha / PIN</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="rec-new-pin" class="input" placeholder="Digite a nova senha" autocomplete="new-password" />
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="rec-new-pin" title="Mostrar/ocultar senha">👁️</button>
+              </div>
+              <div class="pw-meter">
+                <div class="pw-track"><div id="rec-pw-fill" class="pw-fill"></div></div>
+                <span id="rec-pw-label" class="pw-label">Força da senha: -</span>
+              </div>
+            </div>
+            <button type="button" id="btn-rec-save" class="btn btn-accent btn-block mt-sm">Alterar Senha</button>
+          </div>
+          <button type="button" id="btn-rec-back" class="btn btn-ghost btn-block btn-sm mt-sm">Voltar ao Login</button>
+        </div>
+        <p id="login-error" class="help-text text-center hidden" style="color: #f87171; margin-top: 8px;"></p>
+        <div class="security-seals" aria-label="Selos de segurança RSDev">
+          <div class="seal-badge">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.5 12 22.8C16.6 21.5 20 16.8 20 11.5V5.5L12 2Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="1.8"/><path d="M9 12.2L11 14.2L15.5 9.7" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>100% SEGURO</strong>
+            <span>Protegido</span>
+          </div>
+          <div class="seal-badge seal-cyan">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="12" cy="12" r="4" stroke="#38bdf8" stroke-width="1.6"/></svg>
+            <strong>24H ATIVO</strong>
+            <span>Monitorado</span>
+          </div>
+          <div class="seal-badge seal-blue">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6" stroke-width="1.8"/><path d="M16 9A5 5 0 0 0 7.5 10.5M8 15A5 5 0 0 0 16.5 13.5" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <strong>ATUALIZADO</strong>
+            <span>Sempre Atual</span>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Overlay para câmera Web (fallback quando não estiver no APK ML Kit) -->
     <div id="camera-modal" class="modal hidden">
