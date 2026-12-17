@@ -443,13 +443,36 @@ function renderThumb(photoUrl) {
 }
 
 function renderRecentHistory() {
-  if (state.history.length === 0) {
-    els.recentList.innerHTML = '<div class="empty-state">Nenhuma bipagem registrada ainda.</div>';
+  const recentEl = els.recentList || document.getElementById('recent-list');
+  if (!recentEl) return;
+
+  let items = Array.isArray(state.history) ? state.history.slice(0, 15) : [];
+  if (items.length === 0 && Object.keys(state.counts || {}).length > 0) {
+    items = Object.entries(state.counts)
+      .sort((a, b) => String(b[1]?.updatedAt || '').localeCompare(String(a[1]?.updatedAt || '')))
+      .slice(0, 15)
+      .map(([code, cnt]) => {
+        const cat = state.catalog[code];
+        return {
+          code,
+          description: cnt?.customDescription || cat?.description || 'Item bipado',
+          company: cnt?.customCompany || cat?.company || '',
+          photo: cnt?.customPhoto || cat?.photo || '',
+          time: cnt?.updatedAt ? new Date(cnt.updatedAt).toLocaleTimeString('pt-BR') : '',
+          movement: (cnt?.exits || 0) > (cnt?.entries || 0) ? 'saida' : 'entrada',
+          qtyAdded: cnt?.qty || 0,
+          fardoInfo: cnt?.unit ? `${cnt.qty} ${cnt.unit}` : '',
+          totalAfter: cnt?.unit ? `${cnt.qty} ${cnt.unit}` : (cnt?.qty || 0),
+        };
+      });
+  }
+
+  if (items.length === 0) {
+    recentEl.innerHTML = '<div class="empty-state">Nenhuma bipagem registrada ainda.</div>';
     return;
   }
 
-  els.recentList.innerHTML = state.history
-    .slice(0, 15)
+  recentEl.innerHTML = items
     .map(
       (h) => `
       <div class="list-item">
@@ -461,7 +484,7 @@ function renderRecentHistory() {
           <div class="list-item-meta">${escapeHtml(h.time)} • ${h.movement === 'saida' ? 'Saída -' : 'Entrada +'}${h.qtyAdded} un.${h.fardoInfo ? ' (' + escapeHtml(h.fardoInfo) + ')' : ''}</div>
         </div>
         <div class="list-item-actions">
-          <span class="qty-pill">${h.totalAfter}</span>
+          <span class="qty-pill">${escapeHtml(String(h.totalAfter))}</span>
         </div>
       </div>`
     )
@@ -4094,8 +4117,16 @@ document.getElementById('btn-mobile-test-sim')?.addEventListener('click', () => 
   };
   Object.assign(state.catalog, testCatalog);
   Object.assign(state.counts, testCounts);
+  const timeStr = new Date().toLocaleTimeString('pt-BR');
+  state.history.unshift(
+    { code: '7891000100103', qtyAdded: 10, movement: 'entrada', fardoInfo: '', totalAfter: 10, description: '[TESTE] Arroz Tipo 1 5kg', company: 'Alimentos RS', photo: '', time: timeStr, isTest: true },
+    { code: '7891000200209', qtyAdded: 13, movement: 'entrada', fardoInfo: '', totalAfter: 13, description: '[TESTE] Feijão Carioca 1kg', company: 'Alimentos RS', photo: '', time: timeStr, isTest: true },
+    { code: 'HF-TOMATE', qtyAdded: 11.45, movement: 'entrada', fardoInfo: '11.45 kg', totalAfter: '11.45 kg', description: '[TESTE] Tomate Italiano', company: 'Hortifrúti', photo: '', time: timeStr, isTest: true },
+    { code: 'HF-ALFACE', qtyAdded: 400, movement: 'entrada', fardoInfo: '400 g', totalAfter: '400 g', description: '[TESTE] Alface Crespa', company: 'Hortifrúti', photo: '', time: timeStr, isTest: true }
+  );
   saveCatalog(state.catalog);
   saveCounts(state.counts);
+  saveHistory(state.history);
   renderAll();
   renderHortifrutiRecent();
   showToast('Modo Teste: 4 itens (Seco + Hortifrúti) simulados!');
@@ -4107,8 +4138,10 @@ document.getElementById('btn-mobile-test-clear')?.addEventListener('click', () =
   for (const k of Object.keys(state.counts)) {
     if (state.counts[k]?.isTest) delete state.counts[k];
   }
+  state.history = (state.history || []).filter((h) => !h?.isTest);
   saveCatalog(state.catalog);
   saveCounts(state.counts);
+  saveHistory(state.history);
   renderAll();
   renderHortifrutiRecent();
   showToast('Modo Teste: dados de teste removidos.');
