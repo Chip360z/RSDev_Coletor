@@ -628,6 +628,17 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on('error', async (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    const localUrl = `http://127.0.0.1:${PORT}`;
+    console.log(`\nA porta ${PORT} já está em uso. Abrindo ${localUrl}...\n`);
+    openBrowser(localUrl);
+    return;
+  }
+  console.error('Erro no servidor Desktop:', err);
+  process.exit(1);
+});
+
 server.listen(PORT, '0.0.0.0', () => {
   const ips = getLocalIps();
   const localUrl = `http://127.0.0.1:${PORT}`;

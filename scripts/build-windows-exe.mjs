@@ -228,67 +228,247 @@ $fs.Dispose()
 
   const installerCs = `using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Windows.Forms;
 
 namespace RSDevSetup {
+  public class WizardForm : Form {
+    private int step = 0;
+    private Panel panelStep0, panelStep1, panelStep2, panelStep3;
+    private TextBox txtDir;
+    private CheckBox chkDesktopShortcut, chkLaunchAfter;
+    private ProgressBar progressBar;
+    private Label lblProgress;
+    private Button btnBack, btnNext, btnCancel;
+
+    public WizardForm() {
+      this.Text = "RSDev • Instalador ColetorPro Desktop v${version}";
+      this.Size = new Size(500, 360);
+      this.FormBorderStyle = FormBorderStyle.FixedDialog;
+      this.MaximizeBox = false;
+      this.StartPosition = FormStartPosition.CenterScreen;
+      this.BackColor = Color.FromArgb(15, 23, 42);
+      this.ForeColor = Color.FromArgb(241, 245, 249);
+      try {
+        this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+      } catch {}
+
+      var header = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.FromArgb(11, 18, 32) };
+      var lblTitle = new Label {
+        Text = "RSDev • ColetorPro Desktop v${version}",
+        Font = new Font("Segoe UI", 13, FontStyle.Bold),
+        ForeColor = Color.White,
+        Location = new Point(18, 12),
+        AutoSize = true
+      };
+      var lblSub = new Label {
+        Text = "Assistente de Instalacao no Windows",
+        Font = new Font("Segoe UI", 9),
+        ForeColor = Color.FromArgb(148, 163, 184),
+        Location = new Point(19, 38),
+        AutoSize = true
+      };
+      header.Controls.Add(lblTitle);
+      header.Controls.Add(lblSub);
+      this.Controls.Add(header);
+
+      var footer = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = Color.FromArgb(11, 18, 32) };
+      btnBack = new Button { Text = "< Voltar", Width = 95, Height = 32, Location = new Point(165, 11), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(30, 41, 59), ForeColor = Color.White };
+      btnNext = new Button { Text = "Proximo >", Width = 105, Height = 32, Location = new Point(268, 11), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(16, 185, 129), ForeColor = Color.FromArgb(5, 46, 22), Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+      btnCancel = new Button { Text = "Cancelar", Width = 95, Height = 32, Location = new Point(381, 11), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(30, 41, 59), ForeColor = Color.White };
+
+      btnBack.Click += (s, e) => { if (step == 1) ShowStep(0); };
+      btnNext.Click += (s, e) => OnNextClick();
+      btnCancel.Click += (s, e) => this.Close();
+
+      footer.Controls.Add(btnBack);
+      footer.Controls.Add(btnNext);
+      footer.Controls.Add(btnCancel);
+      this.Controls.Add(footer);
+
+      BuildStep0();
+      BuildStep1();
+      BuildStep2();
+      BuildStep3();
+      ShowStep(0);
+    }
+
+    private void BuildStep0() {
+      panelStep0 = new Panel { Location = new Point(18, 78), Size = new Size(450, 210) };
+      var lbl = new Label {
+        Text = "Bem-vindo ao assistente de instalacao do RSDev ColetorPro Desktop.\\n\\n" +
+               "Este instalador ira configurar o sistema no seu computador, criar o atalho com o icone oficial na Area de Trabalho e preparar a sincronizacao Wi-Fi com o coletor.\\n\\n" +
+               "Clique em 'Proximo >' para continuar.",
+        Font = new Font("Segoe UI", 10),
+        ForeColor = Color.FromArgb(203, 213, 225),
+        Size = new Size(440, 180),
+        Location = new Point(4, 10)
+      };
+      panelStep0.Controls.Add(lbl);
+      this.Controls.Add(panelStep0);
+    }
+
+    private void BuildStep1() {
+      panelStep1 = new Panel { Location = new Point(18, 78), Size = new Size(450, 210) };
+      var lbl = new Label { Text = "Pasta de instalacao:", Location = new Point(4, 12), AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+      string defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RSDev-ColetorPro-Desktop");
+      txtDir = new TextBox { Text = defaultDir, Location = new Point(4, 38), Width = 345, BackColor = Color.FromArgb(30, 41, 59), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+      var btnBrowse = new Button { Text = "Procurar...", Location = new Point(356, 36), Width = 88, Height = 26, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(30, 41, 59), ForeColor = Color.White };
+      btnBrowse.Click += (s, e) => {
+        using (var dlg = new FolderBrowserDialog { SelectedPath = txtDir.Text }) {
+          if (dlg.ShowDialog() == DialogResult.OK) txtDir.Text = dlg.SelectedPath;
+        }
+      };
+
+      chkDesktopShortcut = new CheckBox {
+        Text = "Criar icone do sistema na Area de Trabalho",
+        Checked = true,
+        Location = new Point(4, 88),
+        AutoSize = true,
+        Font = new Font("Segoe UI", 9.5f)
+      };
+
+      panelStep1.Controls.Add(lbl);
+      panelStep1.Controls.Add(txtDir);
+      panelStep1.Controls.Add(btnBrowse);
+      panelStep1.Controls.Add(chkDesktopShortcut);
+      this.Controls.Add(panelStep1);
+    }
+
+    private void BuildStep2() {
+      panelStep2 = new Panel { Location = new Point(18, 78), Size = new Size(450, 210) };
+      lblProgress = new Label { Text = "Preparando arquivos...", Location = new Point(4, 42), AutoSize = true, Font = new Font("Segoe UI", 10) };
+      progressBar = new ProgressBar { Location = new Point(4, 72), Width = 440, Height = 24, Minimum = 0, Maximum = 100 };
+      panelStep2.Controls.Add(lblProgress);
+      panelStep2.Controls.Add(progressBar);
+      this.Controls.Add(panelStep2);
+    }
+
+    private void BuildStep3() {
+      panelStep3 = new Panel { Location = new Point(18, 78), Size = new Size(450, 210) };
+      var lblDone = new Label {
+        Text = "Instalacao concluida com sucesso!\\n\\nO atalho 'RSDev ColetorPro Desktop' foi criado na sua Area de Trabalho.",
+        Location = new Point(4, 18),
+        Size = new Size(440, 75),
+        Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+        ForeColor = Color.FromArgb(52, 211, 153)
+      };
+      chkLaunchAfter = new CheckBox {
+        Text = "Abrir o RSDev ColetorPro Desktop agora",
+        Checked = true,
+        Location = new Point(4, 110),
+        AutoSize = true,
+        Font = new Font("Segoe UI", 9.5f)
+      };
+      panelStep3.Controls.Add(lblDone);
+      panelStep3.Controls.Add(chkLaunchAfter);
+      this.Controls.Add(panelStep3);
+    }
+
+    private void ShowStep(int nextStep) {
+      step = nextStep;
+      panelStep0.Visible = step == 0;
+      panelStep1.Visible = step == 1;
+      panelStep2.Visible = step == 2;
+      panelStep3.Visible = step == 3;
+
+      btnBack.Enabled = step == 1;
+      btnCancel.Enabled = step < 2;
+      if (step == 0) btnNext.Text = "Proximo >";
+      else if (step == 1) btnNext.Text = "Instalar >";
+      else if (step == 2) btnNext.Enabled = false;
+      else if (step == 3) {
+        btnNext.Enabled = true;
+        btnNext.Text = "Concluir";
+      }
+    }
+
+    private void OnNextClick() {
+      if (step == 0) {
+        ShowStep(1);
+      } else if (step == 1) {
+        ShowStep(2);
+        RunInstall();
+      } else if (step == 3) {
+        if (chkLaunchAfter.Checked) {
+          string targetDir = txtDir.Text.Trim();
+          string batPath = Path.Combine(targetDir, "Iniciar-RSDev-Desktop.bat");
+          if (File.Exists(batPath)) {
+            Process.Start(new ProcessStartInfo(batPath) { WorkingDirectory = targetDir });
+          }
+        }
+        this.Close();
+      }
+    }
+
+    private void RunInstall() {
+      try {
+        string targetDir = txtDir.Text.Trim();
+        Directory.CreateDirectory(targetDir);
+
+        using (Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
+          if (res == null) throw new Exception("Pacote de instalacao nao encontrado.");
+          using (ZipArchive archive = new ZipArchive(res, ZipArchiveMode.Read)) {
+            int total = Math.Max(1, archive.Entries.Count);
+            int done = 0;
+            foreach (ZipArchiveEntry entry in archive.Entries) {
+              done++;
+              int pct = Math.Min(90, (int)((done * 90.0) / total));
+              progressBar.Value = pct;
+              lblProgress.Text = "Instalando: " + entry.FullName;
+              Application.DoEvents();
+
+              string destPath = Path.Combine(targetDir, entry.FullName);
+              if (string.IsNullOrEmpty(entry.Name)) {
+                Directory.CreateDirectory(destPath);
+                continue;
+              }
+              Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+              entry.ExtractToFile(destPath, true);
+            }
+          }
+        }
+
+        if (chkDesktopShortcut.Checked) {
+          lblProgress.Text = "Criando icone na Area de Trabalho...";
+          progressBar.Value = 95;
+          Application.DoEvents();
+
+          string batPath = Path.Combine(targetDir, "Iniciar-RSDev-Desktop.bat");
+          string icoPath = Path.Combine(targetDir, "rsdev-icon.ico");
+          string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+          if (string.IsNullOrEmpty(desktopPath) || !Directory.Exists(desktopPath)) {
+            desktopPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
+          }
+          Directory.CreateDirectory(desktopPath);
+          string lnkPath = Path.Combine(desktopPath, "RSDev ColetorPro Desktop.lnk");
+          string psCmd = "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('" + lnkPath.Replace("'", "''") + "'); $s.TargetPath = '" + batPath.Replace("'", "''") + "'; $s.WorkingDirectory = '" + targetDir.Replace("'", "''") + "'; $s.IconLocation = '" + icoPath.Replace("'", "''") + ",0'; $s.Description = 'RSDev ColetorPro Desktop'; $s.Save()";
+          Process.Start(new ProcessStartInfo("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"" + psCmd + "\\"") {
+            CreateNoWindow = true,
+            UseShellExecute = false
+          }).WaitForExit();
+        }
+
+        progressBar.Value = 100;
+        lblProgress.Text = "Concluido! 100%";
+        Application.DoEvents();
+        ShowStep(3);
+      } catch (Exception ex) {
+        MessageBox.Show("Erro durante a instalacao: " + ex.Message, "RSDev • Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ShowStep(1);
+      }
+    }
+  }
+
   static class Program {
     [STAThread]
     static void Main() {
       Application.EnableVisualStyles();
-      var confirm = MessageBox.Show(
-        "Deseja instalar o RSDev ColetorPro Desktop v${version}?",
-        "RSDev • Instalador",
-        MessageBoxButtons.YesNo,
-        MessageBoxIcon.Question
-      );
-      if (confirm != DialogResult.Yes) return;
-
-      string targetDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "RSDev-ColetorPro-Desktop"
-      );
-      Directory.CreateDirectory(targetDir);
-
-      using (Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")) {
-        if (res == null) throw new Exception("Pacote de instalacao nao encontrado.");
-        using (ZipArchive archive = new ZipArchive(res, ZipArchiveMode.Read)) {
-          foreach (ZipArchiveEntry entry in archive.Entries) {
-            string destPath = Path.Combine(targetDir, entry.FullName);
-            if (string.IsNullOrEmpty(entry.Name)) {
-              Directory.CreateDirectory(destPath);
-              continue;
-            }
-            Directory.CreateDirectory(Path.GetDirectoryName(destPath));
-            entry.ExtractToFile(destPath, true);
-          }
-        }
-      }
-
-      string batPath = Path.Combine(targetDir, "Iniciar-RSDev-Desktop.bat");
-      string icoPath = Path.Combine(targetDir, "rsdev-icon.ico");
-      string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-      if (string.IsNullOrEmpty(desktopPath) || !Directory.Exists(desktopPath)) {
-        desktopPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
-      }
-      Directory.CreateDirectory(desktopPath);
-      string lnkPath = Path.Combine(desktopPath, "RSDev ColetorPro Desktop.lnk");
-      string psCmd = "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('" + lnkPath.Replace("'", "''") + "'); $s.TargetPath = '" + batPath.Replace("'", "''") + "'; $s.WorkingDirectory = '" + targetDir.Replace("'", "''") + "'; $s.IconLocation = '" + icoPath.Replace("'", "''") + ",0'; $s.Description = 'RSDev ColetorPro Desktop'; $s.Save()";
-      Process.Start(new ProcessStartInfo("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"" + psCmd + "\\"") {
-        CreateNoWindow = true,
-        UseShellExecute = false
-      }).WaitForExit();
-
-      MessageBox.Show(
-        "RSDev ColetorPro Desktop v${version} instalado com sucesso!\\nAtalho criado na Area de Trabalho.",
-        "RSDev • Instalacao Concluida",
-        MessageBoxButtons.OK,
-        MessageBoxIcon.Information
-      );
-
-      Process.Start(new ProcessStartInfo(batPath) { WorkingDirectory = targetDir });
+      Application.SetCompatibleTextRenderingDefault(false);
+      Application.Run(new WizardForm());
     }
   }
 }
@@ -302,7 +482,7 @@ namespace RSDevSetup {
 
   console.log('Compilando instalador Windows (.exe)...');
   execSync(
-    `"${cscExe}" /nologo /target:winexe /win32icon:"${setupIcoPath}" /out:"${outExe}" /resource:"${zipPath}",payload.zip /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll "${csPath}"`,
+    `"${cscExe}" /nologo /target:winexe /win32icon:"${setupIcoPath}" /out:"${outExe}" /resource:"${zipPath}",payload.zip /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll "${csPath}"`,
     { stdio: 'inherit' }
   );
 
