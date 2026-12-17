@@ -4005,6 +4005,42 @@ if (els.updateCurrentVersion) {
 }
 updateOnlineBadge();
 bindEvents();
+document.getElementById('btn-mobile-test-sim')?.addEventListener('click', () => {
+  const now = new Date().toISOString();
+  const opName = localStorage.getItem('rsdev_operator_name') || 'Operador Teste';
+  const testCatalog = {
+    '7891000100103': { code: '7891000100103', sku: 'TEST-01', description: '[TESTE] Arroz Tipo 1 5kg', expected: 10, location: 'A-01', company: 'Alimentos RS', isTest: true },
+    '7891000200209': { code: '7891000200209', sku: 'TEST-02', description: '[TESTE] Feijão Carioca 1kg', expected: 15, location: 'A-02', company: 'Alimentos RS', isTest: true },
+    'HF-TOMATE': { code: 'HF-TOMATE', sku: 'HF-01', description: '[TESTE] Tomate Italiano', expected: 12, location: 'Hortifrúti', company: 'Hortifrúti', category: 'Hortifrúti', isTest: true },
+    'HF-ALFACE': { code: 'HF-ALFACE', sku: 'HF-02', description: '[TESTE] Alface Crespa', expected: 400, location: 'Folhas', company: 'Hortifrúti', category: 'Hortifrúti', isTest: true },
+  };
+  const testCounts = {
+    '7891000100103': { qty: 10, entries: 10, exits: 0, location: 'A-01', category: 'Seco', operatorName: opName, updatedAt: now, isTest: true },
+    '7891000200209': { qty: 13, entries: 15, exits: 2, location: 'A-02', category: 'Seco', operatorName: opName, updatedAt: now, isTest: true },
+    'HF-TOMATE': { qty: 11.45, unit: 'kg', location: 'Hortifrúti', category: 'Hortifrúti', customDescription: '[TESTE] Tomate Italiano', customCompany: 'Hortifrúti', operatorName: opName, updatedAt: now, isTest: true },
+    'HF-ALFACE': { qty: 400, unit: 'g', location: 'Folhas', category: 'Hortifrúti', customDescription: '[TESTE] Alface Crespa', customCompany: 'Hortifrúti', operatorName: opName, updatedAt: now, isTest: true },
+  };
+  Object.assign(state.catalog, testCatalog);
+  Object.assign(state.counts, testCounts);
+  saveCatalog(state.catalog);
+  saveCounts(state.counts);
+  renderAll();
+  renderHortifrutiRecent();
+  showToast('Modo Teste: 4 itens (Seco + Hortifrúti) simulados!');
+});
+document.getElementById('btn-mobile-test-clear')?.addEventListener('click', () => {
+  for (const k of Object.keys(state.catalog)) {
+    if (state.catalog[k]?.isTest) delete state.catalog[k];
+  }
+  for (const k of Object.keys(state.counts)) {
+    if (state.counts[k]?.isTest) delete state.counts[k];
+  }
+  saveCatalog(state.catalog);
+  saveCounts(state.counts);
+  renderAll();
+  renderHortifrutiRecent();
+  showToast('Modo Teste: dados de teste removidos.');
+});
 updateFardoTotalLabel();
 renderAll();
 renderHortifrutiRecent();

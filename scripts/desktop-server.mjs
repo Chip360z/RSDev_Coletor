@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import net from 'node:net';
 import crypto from 'node:crypto';
 import { exec } from 'node:child_process';
 
@@ -211,7 +212,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Endpoint usado pelo Coletor Mobile para enviar auditoria / coletas
-    if (req.method === 'POST' && pathname === '/api/auditoria/enviar') {
+    if (req.method === 'POST' && (pathname === '/api/auditoria/enviar' || pathname === '/api/coletor/enviar')) {
       const body = await readBody(req);
       const db = readDb();
       const entry = {
@@ -230,6 +231,15 @@ const server = http.createServer(async (req, res) => {
         sentAt: entry.sentAt,
       });
       sendJson(res, 200, { ok: true, id: entry.id, received: entry.totalItens });
+      if (db.dbConfig?.autoSync && db.dbConfig?.type === 'api' && db.dbConfig?.apiUrl) {
+        const headers = { 'Content-Type': 'application/json' };
+        if (db.dbConfig.apiToken) headers.Authorization = `Bearer ${db.dbConfig.apiToken}`;
+        fetch(db.dbConfig.apiUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(entry),
+        }).catch(() => {});
+      }
       return;
     }
 
@@ -447,6 +457,114 @@ const server = http.createServer(async (req, res) => {
       db.catalog = itens;
       writeDb(db);
       sendJson(res, 200, { ok: true, count: itens.length });
+      return;
+    }
+
+    // Configuração do Banco de Dados / ERP da empresa
+    if (req.method === 'GET' && pathname === '/api/desktop/db-config') {
+      const db = readDb();
+      const cfg = db.dbConfig || { type: 'local', host: '', port: '', database: '', username: '', apiUrl: '', autoSync: false };
+      sendJson(res, 200, {
+        type: cfg.type || 'local',
+        host: cfg.host || '',
+        port: cfg.port || '',
+        database: cfg.database || '',
+        username: cfg.username || '',
+        hasPassword: Boolean(cfg.password),
+        apiUrl: cfg.apiUrl || '',
+        hasApiToken: Boolean(cfg.apiToken),
+        autoSync: Boolean(cfg.autoSync),
+        updatedAt: cfg.updatedAt || null,
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/desktop/db-config') {
+      const body = await readBody(req);
+      const db = readDb();
+      const prev = db.dbConfig || {};
+      db.dbConfig = {
+        type: String(body.type || 'local'),
+        host: String(body.host || '').trim(),
+        port: String(body.port || '').trim(),
+        database: String(body.database || '').trim(),
+        username: String(body.username || '').trim(),
+        password: body.password ? String(body.password) : (prev.password || ''),
+        apiUrl: String(body.apiUrl || '').trim(),
+        apiToken: body.apiToken ? String(body.apiToken).trim() : (prev.apiToken || ''),
+        autoSync: Boolean(body.autoSync),
+        updatedAt: new Date().toISOString(),
+      };
+      writeDb(db);
+      sendJson(res, 200, { ok: true, message: 'Configuração do banco salva com sucesso.' });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/desktop/db-test') {
+      const body = await readBody(req);
+      const db = readDb();
+      const cfg = { ...(db.dbConfig || {}), ...(body || {}) };
+      const type = String(cfg.type || 'local');
+
+      if (type === 'local') {
+        sendJson(res, 200, { ok: true, message: 'Banco local (JSON) ativo e operando normalmente.' });
+        return;
+      }
+
+      if (type === 'api') {
+        const apiUrl = String(cfg.apiUrl || '').trim();
+        if (!apiUrl) {
+          sendJson(res, 400, { error: 'Informe a URL da API / Webhook da empresa.' });
+          return;
+        }
+        const started = Date.now();
+        try {
+          const headers = {};
+          const token = cfg.apiToken || db.dbConfig?.apiToken;
+          if (token) headers.Authorization = `Bearer ${token}`;
+          const resp = await fetch(apiUrl, { method: 'GET', headers });
+          sendJson(res, 200, {
+            ok: true,
+            message: `Servidor API respondeu (HTTP ${resp.status}) em ${Date.now() - started} ms.`,
+          });
+        } catch (err) {
+          sendJson(res, 502, { error: `Falha ao conectar na API: ${err.message}` });
+        }
+        return;
+      }
+
+      const host = String(cfg.host || '').trim();
+      const defaultPorts = { postgres: 5432, mysql: 3306, mssql: 1433, oracle: 1521 };
+      const port = Number(cfg.port) || defaultPorts[type] || 5432;
+      if (!host) {
+        sendJson(res, 400, { error: 'Informe o Host / IP do servidor de banco de dados.' });
+        return;
+      }
+      const started = Date.now();
+      await new Promise((resolve) => {
+        const socket = net.createConnection({ host, port });
+        let settled = false;
+        const finish = (status, payload) => {
+          if (settled) return;
+          settled = true;
+          socket.destroy();
+          sendJson(res, status, payload);
+          resolve();
+        };
+        socket.setTimeout(3000);
+        socket.on('connect', () => {
+          finish(200, {
+            ok: true,
+            message: `Conexão TCP com ${host}:${port} (${type.toUpperCase()}) OK em ${Date.now() - started} ms.`,
+          });
+        });
+        socket.on('timeout', () => {
+          finish(504, { error: `Tempo esgotado ao conectar em ${host}:${port}.` });
+        });
+        socket.on('error', (err) => {
+          finish(502, { error: `Não foi possível conectar em ${host}:${port} (${err.code || err.message}).` });
+        });
+      });
       return;
     }
 

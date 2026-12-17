@@ -308,11 +308,26 @@
         </div>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button id="btn-desktop-test-mode" class="btn btn-secondary btn-sm" type="button">🧪 Modo Teste</button>
         <a href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;">📱 Abrir Coletor no PC</a>
         <div id="server-info" class="server-badge">Servidor Wi-Fi ativo</div>
         <button id="btn-desktop-logout" class="btn btn-secondary btn-sm">Sair</button>
       </div>
     </header>
+
+    <div id="desktop-test-banner" class="card hidden" style="border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); margin-bottom: 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <strong style="color:#fbbf24;">🧪 MODO TESTE ATIVO</strong>
+          <p style="margin:2px 0 0; color:var(--muted); font-size:0.82rem;">Simule envios do coletor (Seco + Hortifrúti) ou teste a janela de atualização.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btn-test-simulate-sync" class="btn btn-accent btn-sm">📦 Simular Coleta (Seco + Hortifrúti)</button>
+          <button type="button" id="btn-test-update-popup" class="btn btn-primary btn-sm">🔄 Testar Popup Atualização</button>
+          <button type="button" id="btn-test-close" class="btn btn-secondary btn-sm">Fechar</button>
+        </div>
+      </div>
+    </div>
 
     <section class="stats">
       <div class="stat-card" style="cursor:pointer;" onclick="selectCategoryFilter('all')"><span>Envios recebidos</span><strong id="st-audits">0</strong></div>
@@ -326,6 +341,7 @@
       <button class="tab-btn active" data-tab="coletas">📊 Coletas do Coletor</button>
       <button class="tab-btn" data-tab="funcionarios">👥 Funcionários</button>
       <button class="tab-btn" data-tab="carga">📥 Carga de Produtos</button>
+      <button class="tab-btn" data-tab="banco">🗄️ Banco de Dados</button>
     </div>
 
     <section id="tab-coletas" class="panel active">
@@ -389,7 +405,7 @@
                 <th>Produto</th>
                 <th>Bancada / Setor</th>
                 <th>Esperado</th>
-                <th>No Estoque</th>
+                <th>Peso Registrado</th>
                 <th>Diferença</th>
                 <th>Status</th>
                 <th>Funcionário</th>
@@ -438,6 +454,75 @@
         <div style="margin-top: 10px;">
           <button class="btn" id="btn-save-carga">Salvar Carga no Servidor</button>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-banco" class="panel">
+      <div class="card">
+        <h2>🗄️ Configuração do Banco de Dados / ERP da Empresa</h2>
+        <p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 14px;">
+          Configure aqui se a empresa utilizar banco externo (PostgreSQL, MySQL, SQL Server, Oracle) ou API REST / Webhook.
+        </p>
+        <form id="db-config-form">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+            <div>
+              <label for="db-type">Tipo de Banco / Integração</label>
+              <select id="db-type">
+                <option value="local">Local (JSON Padrão)</option>
+                <option value="postgres">PostgreSQL</option>
+                <option value="mysql">MySQL / MariaDB</option>
+                <option value="mssql">SQL Server (MSSQL)</option>
+                <option value="oracle">Oracle</option>
+                <option value="api">API REST / Webhook ERP</option>
+              </select>
+            </div>
+            <div class="db-sql-field">
+              <label for="db-host">Host / IP do Servidor</label>
+              <input type="text" id="db-host" placeholder="Ex: 192.168.1.50" />
+            </div>
+            <div class="db-sql-field">
+              <label for="db-port">Porta</label>
+              <input type="text" id="db-port" placeholder="Ex: 5432, 3306, 1433" />
+            </div>
+            <div class="db-sql-field">
+              <label for="db-name">Nome do Banco (Database)</label>
+              <input type="text" id="db-name" placeholder="Ex: coletor_estoque" />
+            </div>
+            <div class="db-sql-field">
+              <label for="db-user">Usuário</label>
+              <input type="text" id="db-user" placeholder="Ex: rsdev_user" autocomplete="off" />
+            </div>
+            <div class="db-sql-field">
+              <label for="db-pass">Senha do Banco</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="db-pass" placeholder="Senha oculta" autocomplete="new-password" />
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="db-pass" title="Mostrar/ocultar senha">👁️</button>
+              </div>
+            </div>
+            <div class="db-api-field hidden" style="grid-column: span 2;">
+              <label for="db-api-url">URL da API / Webhook ERP</label>
+              <input type="url" id="db-api-url" placeholder="https://api.empresa.com.br/coletas" />
+            </div>
+            <div class="db-api-field hidden">
+              <label for="db-api-token">Token / Chave API (Bearer)</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="db-api-token" placeholder="Token oculto" autocomplete="off" />
+                <button type="button" class="pw-toggle-pw" data-toggle-pw="db-api-token" title="Mostrar/ocultar token">👁️</button>
+              </div>
+            </div>
+          </div>
+
+          <label style="display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--text); cursor:pointer;">
+            <input type="checkbox" id="db-auto-sync" style="width:auto;" />
+            Enviar automaticamente ao receber coleta do celular
+          </label>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+            <button type="submit" class="btn btn-accent">💾 Salvar Configuração</button>
+            <button type="button" id="btn-db-test" class="btn btn-primary">🔌 Testar Conexão</button>
+          </div>
+        </form>
+        <p id="db-config-status" style="margin-top:12px; font-size:0.86rem; color:var(--muted);"></p>
       </div>
     </section>
 
@@ -629,18 +714,22 @@
         hfTbody.innerHTML = '<tr><td colspan="9" class="empty">Nenhum item de hortifrúti coletado ainda.</td></tr>';
       } else {
         hfTbody.innerHTML = hfFiltered.map((r) => {
+          const unit = r.unit === 'g' ? 'g' : 'kg';
+          const formatWeight = (val) => {
+            const num = Number(val || 0);
+            return unit === 'g' ? `${Math.round(num * 1000) / 1000} g` : `${num.toFixed(3)} kg`;
+          };
           const pillCls = r.status === 'ok' ? 'pill-ok' : 'pill-warn';
           const empName = r.operatorName || (latest && latest.operador ? latest.operador.nome : '-');
           const dateVal = r.updatedAt || (latest ? latest.sentAt : null);
           const dateTxt = dateVal ? new Date(dateVal).toLocaleString('pt-BR') : '-';
-          const unitTxt = r.unit ? ` ${r.unit}` : ' kg';
           return `<tr>
             <td><code>${r.code}</code></td>
             <td>${r.description || ''}</td>
             <td>${r.location || 'Hortifrúti'}</td>
-            <td>${r.expected ?? 0}${unitTxt}</td>
-            <td><strong>${r.counted ?? 0}${unitTxt}</strong></td>
-            <td>${r.diff ?? 0}</td>
+            <td>${formatWeight(r.expected)}</td>
+            <td><strong style="color:#34d399;">${formatWeight(r.counted)}</strong></td>
+            <td>${formatWeight(r.diff)}</td>
             <td><span class="pill ${pillCls}">${r.status}</span></td>
             <td>${empName}</td>
             <td>${dateTxt}</td>
@@ -1094,7 +1183,181 @@
     }
 
     initDesktopLogin();
+
+    const testBanner = document.getElementById('desktop-test-banner');
+    document.getElementById('btn-desktop-test-mode')?.addEventListener('click', () => {
+      testBanner?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-test-close')?.addEventListener('click', () => {
+      testBanner?.classList.add('hidden');
+    });
+    document.getElementById('btn-test-update-popup')?.addEventListener('click', async () => {
+      const ver = desktopData.appVersion || '1.0.23';
+      await runDesktopModalUpdateProgress(ver);
+      notifyDesktopSystem(
+        `RSDev • Teste v${ver}`,
+        'Simulação da janela de atualização concluída.',
+        `Simulação concluída para a versão <strong>v${ver}</strong>!<br><br><strong>Modo Teste:</strong> Barra de progresso e janela de confirmação funcionando normalmente.`,
+        ver
+      );
+    });
+    document.getElementById('btn-test-simulate-sync')?.addEventListener('click', async () => {
+      const now = new Date().toISOString();
+      const testPayload = {
+        device: 'ColetorPro Modo Teste',
+        sentAt: now,
+        operador: { nome: 'Operador Teste', matricula: '999' },
+        itens: [
+          {
+            code: '7891000100103',
+            description: '[TESTE] Arroz Tipo 1 5kg',
+            category: 'Seco',
+            company: 'Alimentos RS',
+            location: 'A-01',
+            expected: 20,
+            counted: 20,
+            entries: 20,
+            exits: 0,
+            diff: 0,
+            status: 'ok',
+            operatorName: 'Operador Teste',
+            updatedAt: now,
+          },
+          {
+            code: '7891000200209',
+            description: '[TESTE] Feijão Carioca 1kg',
+            category: 'Seco',
+            company: 'Alimentos RS',
+            location: 'A-02',
+            expected: 30,
+            counted: 28,
+            entries: 30,
+            exits: 2,
+            diff: -2,
+            status: 'missing',
+            operatorName: 'Operador Teste',
+            updatedAt: now,
+          },
+          {
+            code: 'HF-TOMATE',
+            description: '[TESTE] Tomate Italiano',
+            category: 'Hortifrúti',
+            location: 'Banca 01',
+            unit: 'kg',
+            expected: 15,
+            counted: 14.35,
+            diff: -0.65,
+            status: 'missing',
+            operatorName: 'Operador Teste',
+            updatedAt: now,
+          },
+          {
+            code: 'HF-ALFACE',
+            description: '[TESTE] Alface Crespa (Folhas)',
+            category: 'Hortifrúti',
+            location: 'Folhas 02',
+            unit: 'g',
+            expected: 500,
+            counted: 500,
+            diff: 0,
+            status: 'ok',
+            operatorName: 'Operador Teste',
+            updatedAt: now,
+          },
+        ],
+      };
+      try {
+        const res = await fetch('/api/auditoria/enviar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(testPayload),
+        });
+        if (!res.ok) throw new Error('Falha ao enviar coleta de teste');
+        await loadData();
+        showDesktopToast('Modo Teste: Coleta simulada (Seco + Hortifrúti) recebida!');
+      } catch {
+        showDesktopToast('Erro ao simular coleta no servidor.');
+      }
+    });
+
     loadData().then(() => checkDesktopUpdate());
+
+    function updateDbFieldsVisibility() {
+      const type = document.getElementById('db-type')?.value || 'local';
+      const isApi = type === 'api';
+      const isLocal = type === 'local';
+      document.querySelectorAll('.db-sql-field').forEach((el) => el.classList.toggle('hidden', isApi || isLocal));
+      document.querySelectorAll('.db-api-field').forEach((el) => el.classList.toggle('hidden', !isApi));
+    }
+
+    async function loadDbConfig() {
+      try {
+        const res = await fetch('/api/desktop/db-config', { cache: 'no-store' });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        document.getElementById('db-type').value = cfg.type || 'local';
+        document.getElementById('db-host').value = cfg.host || '';
+        document.getElementById('db-port').value = cfg.port || '';
+        document.getElementById('db-name').value = cfg.database || '';
+        document.getElementById('db-user').value = cfg.username || '';
+        document.getElementById('db-api-url').value = cfg.apiUrl || '';
+        document.getElementById('db-auto-sync').checked = Boolean(cfg.autoSync);
+        if (cfg.hasPassword) document.getElementById('db-pass').placeholder = '•••••••• (salva)';
+        if (cfg.hasApiToken) document.getElementById('db-api-token').placeholder = '•••••••• (salvo)';
+        updateDbFieldsVisibility();
+      } catch {
+        // ignora
+      }
+    }
+
+    document.getElementById('db-type')?.addEventListener('change', updateDbFieldsVisibility);
+    document.getElementById('db-config-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('db-config-status');
+      const payload = {
+        type: document.getElementById('db-type').value,
+        host: document.getElementById('db-host').value.trim(),
+        port: document.getElementById('db-port').value.trim(),
+        database: document.getElementById('db-name').value.trim(),
+        username: document.getElementById('db-user').value.trim(),
+        password: document.getElementById('db-pass').value,
+        apiUrl: document.getElementById('db-api-url').value.trim(),
+        apiToken: document.getElementById('db-api-token').value.trim(),
+        autoSync: document.getElementById('db-auto-sync').checked,
+      };
+      const res = await fetch('/api/desktop/db-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      statusEl.style.color = res.ok ? '#34d399' : '#f87171';
+      statusEl.textContent = res.ok ? (data.message || 'Configuração salva!') : (data.error || 'Erro ao salvar.');
+      if (res.ok) showDesktopToast('Configuração de banco salva!');
+    });
+
+    document.getElementById('btn-db-test')?.addEventListener('click', async () => {
+      const statusEl = document.getElementById('db-config-status');
+      statusEl.style.color = '#38bdf8';
+      statusEl.textContent = 'Testando conexão...';
+      const payload = {
+        type: document.getElementById('db-type').value,
+        host: document.getElementById('db-host').value.trim(),
+        port: document.getElementById('db-port').value.trim(),
+        apiUrl: document.getElementById('db-api-url').value.trim(),
+        apiToken: document.getElementById('db-api-token').value.trim(),
+      };
+      const res = await fetch('/api/desktop/db-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      statusEl.style.color = res.ok ? '#34d399' : '#f87171';
+      statusEl.textContent = res.ok ? data.message : (data.error || 'Falha no teste de conexão.');
+    });
+
+    loadDbConfig();
     setInterval(loadData, 5000);
     setInterval(() => checkDesktopUpdate(), 30000);
 
