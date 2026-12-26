@@ -2065,6 +2065,7 @@ function renderHortifrutiSuggestions(query) {
   });
 
   document.getElementById('btn-mob-test-all')?.addEventListener('click', () => {
+    sessionStorage.setItem('rsdev_mobile_test_active', '1');
     const nowIso = new Date().toISOString();
     const opName = getActiveOperator()?.nome || 'Operador Teste';
     state.catalog['7891000100103'] = {
@@ -2128,19 +2129,8 @@ function renderHortifrutiSuggestions(query) {
   });
 
   document.getElementById('btn-mob-test-clear')?.addEventListener('click', () => {
-    for (const code of Object.keys(state.counts)) {
-      const cnt = state.counts[code];
-      if (code === '7891000100103' || code === 'HF-TOMATE_ITALIANO' || code === 'DESC-COPO_200ML' || String(cnt?.customDescription || '').includes('[TESTE]')) {
-        delete state.counts[code];
-      }
-    }
-    if (String(state.catalog['7891000100103']?.description || '').includes('[TESTE]')) {
-      delete state.catalog['7891000100103'];
-    }
-    state.history = state.history.filter((h) => !String(h.description || '').includes('[TESTE]'));
-    saveCatalog(state.catalog);
-    saveCounts(state.counts);
-    saveHistory(state.history);
+    sessionStorage.removeItem('rsdev_mobile_test_active');
+    stripMobileTestData();
     renderAll();
     renderHortifrutiRecent();
     renderDescartavelRecent();
@@ -5855,7 +5845,47 @@ document.getElementById('mob-romaneios-list')?.addEventListener('click', async (
   loadMobileRomaneios();
 });
 
+const MOBILE_TEST_CODES = new Set([
+  '7891000100103',
+  '7891000200209',
+  'HF-TOMATE',
+  'HF-ALFACE',
+  'HF-TOMATE_ITALIANO',
+  'DESC-COPO_200ML',
+]);
+
+function isMobileTestEntry(obj, key = '') {
+  if (obj?.isTest) return true;
+  if (key && MOBILE_TEST_CODES.has(String(key))) return true;
+  return /\[TESTE\]|\(teste\)/i.test(JSON.stringify(obj || {}));
+}
+
+function stripMobileTestData() {
+  let changed = false;
+  for (const k of Object.keys(state.catalog || {})) {
+    if (isMobileTestEntry(state.catalog[k], k)) {
+      delete state.catalog[k];
+      changed = true;
+    }
+  }
+  for (const k of Object.keys(state.counts || {})) {
+    if (isMobileTestEntry(state.counts[k], k)) {
+      delete state.counts[k];
+      changed = true;
+    }
+  }
+  const prevLen = (state.history || []).length;
+  state.history = (state.history || []).filter((h) => !isMobileTestEntry(h, h?.code));
+  if (state.history.length !== prevLen) changed = true;
+  if (changed) {
+    saveCatalog(state.catalog);
+    saveCounts(state.counts);
+    saveHistory(state.history);
+  }
+}
+
 document.getElementById('btn-mobile-test-sim')?.addEventListener('click', () => {
+  sessionStorage.setItem('rsdev_mobile_test_active', '1');
   const now = new Date().toISOString();
   const opName = localStorage.getItem('rsdev_operator_name') || 'Operador Teste';
   const testCatalog = {
@@ -5888,16 +5918,16 @@ document.getElementById('btn-mobile-test-sim')?.addEventListener('click', () => 
 });
 
 document.getElementById('btn-mobile-test-clear')?.addEventListener('click', () => {
-  for (const k of Object.keys(state.catalog)) { if (state.catalog[k]?.isTest) delete state.catalog[k]; }
-  for (const k of Object.keys(state.counts)) { if (state.counts[k]?.isTest) delete state.counts[k]; }
-  state.history = (state.history || []).filter((h) => !h?.isTest);
-  saveCatalog(state.catalog);
-  saveCounts(state.counts);
-  saveHistory(state.history);
+  sessionStorage.removeItem('rsdev_mobile_test_active');
+  stripMobileTestData();
   renderAll();
   renderHortifrutiRecent();
+  renderDescartavelRecent();
   showToast('Modo Teste: dados de teste removidos.');
 });
+if (sessionStorage.getItem('rsdev_mobile_test_active') !== '1') {
+  stripMobileTestData();
+}
 renderAll();
 renderHortifrutiRecent();
 refreshServerConnection();

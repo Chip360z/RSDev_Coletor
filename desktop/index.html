@@ -533,6 +533,7 @@
             <button type="button" id="btn-test-roms" class="btn btn-sm">📑 Simular Romaneios</button>
             <button type="button" id="btn-test-cd" class="btn btn-sm">🏭 Simular Pedidos CD</button>
             <button type="button" id="btn-test-rotas" class="btn btn-sm">🚛 Simular Rota (Chefe)</button>
+            <button type="button" id="btn-test-nf" class="btn btn-sm">📄 Ver Nota Fiscal Teste</button>
             <button type="button" id="btn-test-upd" class="btn btn-secondary btn-sm">🔄 Popup Atualização</button>
             <button type="button" id="btn-test-toggle-print" class="btn btn-secondary btn-sm">📸 Anti-Print: Ativo</button>
             <button type="button" id="btn-test-clear" class="btn btn-danger btn-sm">🧹 Limpar Teste</button>
@@ -554,6 +555,7 @@
             <button type="button" id="btn-ctest-roms" class="btn btn-sm">📑 Simular Romaneios</button>
             <button type="button" id="btn-ctest-cd" class="btn btn-sm">🏭 Simular Pedidos CD</button>
             <button type="button" id="btn-ctest-rotas" class="btn btn-sm">🚛 Simular Rota (Chefe)</button>
+            <button type="button" id="btn-ctest-nf" class="btn btn-sm">📄 Ver Nota Fiscal Teste</button>
             <button type="button" id="btn-ctest-clear" class="btn btn-danger btn-sm">🧹 Limpar Teste</button>
             <button type="button" id="btn-ctest-close" class="btn btn-secondary btn-sm">Fechar</button>
           </div>
@@ -1704,6 +1706,12 @@
       return d;
     }
 
+    function isAnyTestModeActive() {
+      const devOpen = sessionStorage.getItem('rsdev_test_mode_unlocked') === '1';
+      const clientOpen = sessionStorage.getItem('rsdev_client_test_active') === '1';
+      return devOpen || clientOpen;
+    }
+
     const TEST_PRODUCT_CODES = new Set(['7891000100103', '7891000200209', 'HF-TOMATE', 'DESC-COPO200']);
     function isTestRecord(obj) {
       return /\(teste\)|\[teste\]|operador teste|separador teste|funcionário teste|chefe teste/i.test(JSON.stringify(obj || {}));
@@ -1789,7 +1797,7 @@
         const ids = new Set((desktopData.rotas || []).map((x) => x.id));
         desktopData.rotas = [...localRotas.filter((x) => !ids.has(x.id)), ...(desktopData.rotas || [])];
       }
-      if (sessionStorage.getItem('rsdev_test_hidden') === '1') {
+      if (!isAnyTestModeActive() || sessionStorage.getItem('rsdev_test_hidden') === '1') {
         filterOutTestData(desktopData);
       }
       renderAll();
@@ -2640,7 +2648,12 @@
       document.getElementById('nf-chefe-nome').value = sol.chefeAprovador || sessionStorage.getItem('rsdev_desktop_operator') || '';
 
       const isDevUnlocked = sessionStorage.getItem('rsdev_test_mode_unlocked') === '1';
-      document.getElementById('btn-nf-fill-test')?.classList.toggle('hidden', !isDevUnlocked);
+      const isClientTestOpen = !document.getElementById('desktop-client-test-banner')?.classList.contains('hidden');
+      const btnFillTest = document.getElementById('btn-nf-fill-test');
+      if (btnFillTest) {
+        btnFillTest.classList.toggle('hidden', !(isDevUnlocked || isClientTestOpen || isStaticDemoMode));
+        btnFillTest.textContent = isDevUnlocked ? '🧪 Preencher Teste (Dev)' : '🧪 Preencher Teste';
+      }
       clearChefeSignature();
 
       cdDispatchModal?.classList.remove('hidden');
@@ -4074,11 +4087,80 @@
       const opening = clientTestBanner?.classList.contains('hidden');
       clientTestBanner?.classList.toggle('hidden', !opening);
       btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+      if (opening) {
+        sessionStorage.setItem('rsdev_client_test_active', '1');
+        loadData();
+      } else {
+        sessionStorage.removeItem('rsdev_client_test_active');
+        filterOutTestData(desktopData);
+        renderAll();
+      }
     });
     document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
       clientTestBanner?.classList.add('hidden');
       if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+      sessionStorage.removeItem('rsdev_client_test_active');
+      filterOutTestData(desktopData);
+      renderAll();
     });
+    async function openSampleNotaFiscalTest() {
+      sessionStorage.removeItem('rsdev_test_hidden');
+      const nowIso = new Date().toISOString();
+      const sampleId = `SOL-T-NF-${Date.now()}`;
+      const sampleNum = String((desktopData.solicitacoes || []).length + 1).padStart(4, '0');
+      const sampleSol = {
+        id: sampleId,
+        numero: sampleNum,
+        empresaSolicitante: 'Mercado Filial Norte (Teste)',
+        solicitanteNome: 'Funcionário Teste',
+        solicitanteContato: '(11) 98888-0001 • Loja 02',
+        categoria: 'Mercadoria + Hortifrúti',
+        prioridade: 'Urgente',
+        observacao: 'Nota Fiscal de Demonstração',
+        status: 'Despachado',
+        liberacaoStatus: 'Aprovada',
+        chefeAprovador: 'Rodrigo Cezar (Gestor CD)',
+        liberacaoAprovadaEm: nowIso,
+        createdAt: nowIso,
+        itens: [
+          { descricao: 'Arroz Tipo 1 5kg', quantidade: 10, unidade: '5kg' },
+          { descricao: 'Feijão Carioca 1kg', quantidade: 24, unidade: 'Unidade' },
+          { descricao: 'Tomate Italiano', quantidade: 15, unidade: 'kg' },
+        ],
+        despacho: {
+          nfNumero: `NF-${sampleNum}`,
+          nfSerie: '001 • Remessa / Entrega',
+          empresaDados: {
+            empresa: 'Mercado Filial Norte (Teste)',
+            cnpj: '12.345.678/0001-90',
+            telefone: '(11) 98888-0001',
+            endereco: 'Av. Brasil, 1200 - Centro',
+            cidade: 'São Paulo - SP',
+          },
+          motorista: 'Carlos Eduardo (Teste)',
+          motoristaDoc: '123.456.789-00',
+          placa: 'RSX-2026',
+          motoristaTel: '(11) 99999-8888',
+          rota: 'Mercado Filial Norte — Av. Brasil, 1200 - Centro',
+          ajudantes: 'João Silva, Marcos Souza',
+          liberadoPorChefe: true,
+          chefeNome: 'Rodrigo Cezar (Gestor CD)',
+          emitidoPor: sessionStorage.getItem('rsdev_desktop_operator') || 'Auxiliar CD',
+          liberadoEm: nowIso,
+          despachadoEm: nowIso,
+        },
+      };
+      desktopData.solicitacoes = [sampleSol, ...(desktopData.solicitacoes || [])];
+      if (typeof saveStaticDemoData === 'function') saveStaticDemoData();
+      renderAll();
+      window.switchNav('cd-pedidos');
+      showDesktopToast(`Nota Fiscal Teste ${sampleSol.despacho.nfNumero} gerada!`);
+      window.printNotaFiscal(sampleId);
+    }
+
+    document.getElementById('btn-test-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+    document.getElementById('btn-ctest-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+
     document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
     document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
     document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
@@ -4126,11 +4208,80 @@
       const opening = clientTestBanner?.classList.contains('hidden');
       clientTestBanner?.classList.toggle('hidden', !opening);
       btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+      if (opening) {
+        sessionStorage.setItem('rsdev_client_test_active', '1');
+        loadData();
+      } else {
+        sessionStorage.removeItem('rsdev_client_test_active');
+        filterOutTestData(desktopData);
+        renderAll();
+      }
     });
     document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
       clientTestBanner?.classList.add('hidden');
       if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+      sessionStorage.removeItem('rsdev_client_test_active');
+      filterOutTestData(desktopData);
+      renderAll();
     });
+    async function openSampleNotaFiscalTest() {
+      sessionStorage.removeItem('rsdev_test_hidden');
+      const nowIso = new Date().toISOString();
+      const sampleId = `SOL-T-NF-${Date.now()}`;
+      const sampleNum = String((desktopData.solicitacoes || []).length + 1).padStart(4, '0');
+      const sampleSol = {
+        id: sampleId,
+        numero: sampleNum,
+        empresaSolicitante: 'Mercado Filial Norte (Teste)',
+        solicitanteNome: 'Funcionário Teste',
+        solicitanteContato: '(11) 98888-0001 • Loja 02',
+        categoria: 'Mercadoria + Hortifrúti',
+        prioridade: 'Urgente',
+        observacao: 'Nota Fiscal de Demonstração',
+        status: 'Despachado',
+        liberacaoStatus: 'Aprovada',
+        chefeAprovador: 'Rodrigo Cezar (Gestor CD)',
+        liberacaoAprovadaEm: nowIso,
+        createdAt: nowIso,
+        itens: [
+          { descricao: 'Arroz Tipo 1 5kg', quantidade: 10, unidade: '5kg' },
+          { descricao: 'Feijão Carioca 1kg', quantidade: 24, unidade: 'Unidade' },
+          { descricao: 'Tomate Italiano', quantidade: 15, unidade: 'kg' },
+        ],
+        despacho: {
+          nfNumero: `NF-${sampleNum}`,
+          nfSerie: '001 • Remessa / Entrega',
+          empresaDados: {
+            empresa: 'Mercado Filial Norte (Teste)',
+            cnpj: '12.345.678/0001-90',
+            telefone: '(11) 98888-0001',
+            endereco: 'Av. Brasil, 1200 - Centro',
+            cidade: 'São Paulo - SP',
+          },
+          motorista: 'Carlos Eduardo (Teste)',
+          motoristaDoc: '123.456.789-00',
+          placa: 'RSX-2026',
+          motoristaTel: '(11) 99999-8888',
+          rota: 'Mercado Filial Norte — Av. Brasil, 1200 - Centro',
+          ajudantes: 'João Silva, Marcos Souza',
+          liberadoPorChefe: true,
+          chefeNome: 'Rodrigo Cezar (Gestor CD)',
+          emitidoPor: sessionStorage.getItem('rsdev_desktop_operator') || 'Auxiliar CD',
+          liberadoEm: nowIso,
+          despachadoEm: nowIso,
+        },
+      };
+      desktopData.solicitacoes = [sampleSol, ...(desktopData.solicitacoes || [])];
+      if (typeof saveStaticDemoData === 'function') saveStaticDemoData();
+      renderAll();
+      window.switchNav('cd-pedidos');
+      showDesktopToast(`Nota Fiscal Teste ${sampleSol.despacho.nfNumero} gerada!`);
+      window.printNotaFiscal(sampleId);
+    }
+
+    document.getElementById('btn-test-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+    document.getElementById('btn-ctest-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+
     document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
     document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
     document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
@@ -4152,11 +4303,80 @@
       const opening = clientTestBanner?.classList.contains('hidden');
       clientTestBanner?.classList.toggle('hidden', !opening);
       btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+      if (opening) {
+        sessionStorage.setItem('rsdev_client_test_active', '1');
+        loadData();
+      } else {
+        sessionStorage.removeItem('rsdev_client_test_active');
+        filterOutTestData(desktopData);
+        renderAll();
+      }
     });
     document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
       clientTestBanner?.classList.add('hidden');
       if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+      sessionStorage.removeItem('rsdev_client_test_active');
+      filterOutTestData(desktopData);
+      renderAll();
     });
+    async function openSampleNotaFiscalTest() {
+      sessionStorage.removeItem('rsdev_test_hidden');
+      const nowIso = new Date().toISOString();
+      const sampleId = `SOL-T-NF-${Date.now()}`;
+      const sampleNum = String((desktopData.solicitacoes || []).length + 1).padStart(4, '0');
+      const sampleSol = {
+        id: sampleId,
+        numero: sampleNum,
+        empresaSolicitante: 'Mercado Filial Norte (Teste)',
+        solicitanteNome: 'Funcionário Teste',
+        solicitanteContato: '(11) 98888-0001 • Loja 02',
+        categoria: 'Mercadoria + Hortifrúti',
+        prioridade: 'Urgente',
+        observacao: 'Nota Fiscal de Demonstração',
+        status: 'Despachado',
+        liberacaoStatus: 'Aprovada',
+        chefeAprovador: 'Rodrigo Cezar (Gestor CD)',
+        liberacaoAprovadaEm: nowIso,
+        createdAt: nowIso,
+        itens: [
+          { descricao: 'Arroz Tipo 1 5kg', quantidade: 10, unidade: '5kg' },
+          { descricao: 'Feijão Carioca 1kg', quantidade: 24, unidade: 'Unidade' },
+          { descricao: 'Tomate Italiano', quantidade: 15, unidade: 'kg' },
+        ],
+        despacho: {
+          nfNumero: `NF-${sampleNum}`,
+          nfSerie: '001 • Remessa / Entrega',
+          empresaDados: {
+            empresa: 'Mercado Filial Norte (Teste)',
+            cnpj: '12.345.678/0001-90',
+            telefone: '(11) 98888-0001',
+            endereco: 'Av. Brasil, 1200 - Centro',
+            cidade: 'São Paulo - SP',
+          },
+          motorista: 'Carlos Eduardo (Teste)',
+          motoristaDoc: '123.456.789-00',
+          placa: 'RSX-2026',
+          motoristaTel: '(11) 99999-8888',
+          rota: 'Mercado Filial Norte — Av. Brasil, 1200 - Centro',
+          ajudantes: 'João Silva, Marcos Souza',
+          liberadoPorChefe: true,
+          chefeNome: 'Rodrigo Cezar (Gestor CD)',
+          emitidoPor: sessionStorage.getItem('rsdev_desktop_operator') || 'Auxiliar CD',
+          liberadoEm: nowIso,
+          despachadoEm: nowIso,
+        },
+      };
+      desktopData.solicitacoes = [sampleSol, ...(desktopData.solicitacoes || [])];
+      if (typeof saveStaticDemoData === 'function') saveStaticDemoData();
+      renderAll();
+      window.switchNav('cd-pedidos');
+      showDesktopToast(`Nota Fiscal Teste ${sampleSol.despacho.nfNumero} gerada!`);
+      window.printNotaFiscal(sampleId);
+    }
+
+    document.getElementById('btn-test-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+    document.getElementById('btn-ctest-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+
     document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
     document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
     document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
@@ -4176,11 +4396,80 @@
       const opening = clientTestBanner?.classList.contains('hidden');
       clientTestBanner?.classList.toggle('hidden', !opening);
       btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+      if (opening) {
+        sessionStorage.setItem('rsdev_client_test_active', '1');
+        loadData();
+      } else {
+        sessionStorage.removeItem('rsdev_client_test_active');
+        filterOutTestData(desktopData);
+        renderAll();
+      }
     });
     document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
       clientTestBanner?.classList.add('hidden');
       if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+      sessionStorage.removeItem('rsdev_client_test_active');
+      filterOutTestData(desktopData);
+      renderAll();
     });
+    async function openSampleNotaFiscalTest() {
+      sessionStorage.removeItem('rsdev_test_hidden');
+      const nowIso = new Date().toISOString();
+      const sampleId = `SOL-T-NF-${Date.now()}`;
+      const sampleNum = String((desktopData.solicitacoes || []).length + 1).padStart(4, '0');
+      const sampleSol = {
+        id: sampleId,
+        numero: sampleNum,
+        empresaSolicitante: 'Mercado Filial Norte (Teste)',
+        solicitanteNome: 'Funcionário Teste',
+        solicitanteContato: '(11) 98888-0001 • Loja 02',
+        categoria: 'Mercadoria + Hortifrúti',
+        prioridade: 'Urgente',
+        observacao: 'Nota Fiscal de Demonstração',
+        status: 'Despachado',
+        liberacaoStatus: 'Aprovada',
+        chefeAprovador: 'Rodrigo Cezar (Gestor CD)',
+        liberacaoAprovadaEm: nowIso,
+        createdAt: nowIso,
+        itens: [
+          { descricao: 'Arroz Tipo 1 5kg', quantidade: 10, unidade: '5kg' },
+          { descricao: 'Feijão Carioca 1kg', quantidade: 24, unidade: 'Unidade' },
+          { descricao: 'Tomate Italiano', quantidade: 15, unidade: 'kg' },
+        ],
+        despacho: {
+          nfNumero: `NF-${sampleNum}`,
+          nfSerie: '001 • Remessa / Entrega',
+          empresaDados: {
+            empresa: 'Mercado Filial Norte (Teste)',
+            cnpj: '12.345.678/0001-90',
+            telefone: '(11) 98888-0001',
+            endereco: 'Av. Brasil, 1200 - Centro',
+            cidade: 'São Paulo - SP',
+          },
+          motorista: 'Carlos Eduardo (Teste)',
+          motoristaDoc: '123.456.789-00',
+          placa: 'RSX-2026',
+          motoristaTel: '(11) 99999-8888',
+          rota: 'Mercado Filial Norte — Av. Brasil, 1200 - Centro',
+          ajudantes: 'João Silva, Marcos Souza',
+          liberadoPorChefe: true,
+          chefeNome: 'Rodrigo Cezar (Gestor CD)',
+          emitidoPor: sessionStorage.getItem('rsdev_desktop_operator') || 'Auxiliar CD',
+          liberadoEm: nowIso,
+          despachadoEm: nowIso,
+        },
+      };
+      desktopData.solicitacoes = [sampleSol, ...(desktopData.solicitacoes || [])];
+      if (typeof saveStaticDemoData === 'function') saveStaticDemoData();
+      renderAll();
+      window.switchNav('cd-pedidos');
+      showDesktopToast(`Nota Fiscal Teste ${sampleSol.despacho.nfNumero} gerada!`);
+      window.printNotaFiscal(sampleId);
+    }
+
+    document.getElementById('btn-test-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+    document.getElementById('btn-ctest-nf')?.addEventListener('click', openSampleNotaFiscalTest);
+
     document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
     document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
     document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
