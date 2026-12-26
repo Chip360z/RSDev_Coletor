@@ -1,7 +1,7 @@
 # ColetorPro Mobile (RSDev • Auditoria de Estoque)
 
 <!-- VERSION_INFO_START -->
-> **Versão atual:** `v1.0.49` • **Atualizado em:** `26/12/2026` • [Baixar APK mais recente](https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk)
+> **Versão atual:** `v1.0.50` • **Atualizado em:** `26/12/2026` • [Baixar APK mais recente](https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk)
 <!-- VERSION_INFO_END -->
 
 Aplicativo Android (HTML/JS + Capacitor) para **bipagem, entrada/saída, hortifrúti e auditoria de estoque**, com suporte a:
@@ -60,6 +60,7 @@ RSDev_Coletor/
 ## Histórico de Atualizações
 
 <!-- CHANGELOG_START -->
+- **v1.0.50** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.49** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.48** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.47** (26/12/2026): Descrição do que foi atualizado
@@ -74,7 +75,6 @@ RSDev_Coletor/
 - **v1.0.38** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.37** (17/12/2026): Descrição do que foi atualizado
 - **v1.0.36** (17/12/2026): Descrição do que foi atualizado
-- **v1.0.35** (17/12/2026): Descrição do que foi atualizado
 <!-- CHANGELOG_END -->
 
 ---

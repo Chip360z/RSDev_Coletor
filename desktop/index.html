@@ -485,6 +485,7 @@
 
         <div class="sidebar-right-tools">
           <div class="topbar-actions">
+            <button id="btn-client-test-mode" class="btn btn-secondary btn-sm" type="button">🧪 Modo Teste (Cliente)</button>
             <button id="btn-desktop-test-mode" class="btn btn-secondary btn-sm" type="button">🔒 Modo Teste (Dev)</button>
             <div id="server-info" class="server-badge">● Conectado na Rede e Funcionando</div>
             <a id="btn-coletor-pc-link" href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📱 Coletor no PC</a>
@@ -537,6 +538,25 @@
             <button type="button" id="btn-test-toggle-print" class="btn btn-secondary btn-sm">📸 Anti-Print: Ativo</button>
             <button type="button" id="btn-test-clear" class="btn btn-danger btn-sm">🧹 Limpar Teste</button>
             <button type="button" id="btn-test-close" class="btn btn-secondary btn-sm">Fechar</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="desktop-client-test-banner" class="card hidden" style="margin: 0 0 10px; padding: 12px 16px; border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong style="color:#34d399;">🧪 MODO TESTE DO CLIENTE ATIVO</strong>
+            <p style="margin:2px 0 0; color:var(--muted); font-size:0.82rem;">Simule movimentos, produtos, romaneios, pedidos do CD e rotas para testar o sistema.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-ctest-all" class="btn btn-accent btn-sm">🚀 Simular Tudo</button>
+            <button type="button" id="btn-ctest-movs" class="btn btn-sm">📦 Simular Movimentos</button>
+            <button type="button" id="btn-ctest-prods" class="btn btn-sm">🏷️ Simular Produtos</button>
+            <button type="button" id="btn-ctest-roms" class="btn btn-sm">📑 Simular Romaneios</button>
+            <button type="button" id="btn-ctest-cd" class="btn btn-sm">🏭 Simular Pedidos CD</button>
+            <button type="button" id="btn-ctest-rotas" class="btn btn-sm">🚛 Simular Rota (Chefe)</button>
+            <button type="button" id="btn-ctest-clear" class="btn btn-danger btn-sm">🧹 Limpar Teste</button>
+            <button type="button" id="btn-ctest-close" class="btn btn-secondary btn-sm">Fechar</button>
           </div>
         </div>
       </div>
@@ -4009,7 +4029,9 @@
     function syncTestModeUi() {
       const isLogged = sessionStorage.getItem('rsdev_desktop_logged') === '1';
       const isUnlocked = isLogged && sessionStorage.getItem('rsdev_test_mode_unlocked') === '1';
+      const isLocalDevHost = !isStaticDemoMode && /^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/.test(location.hostname);
       if (btnDesktopTestMode) {
+        btnDesktopTestMode.classList.toggle('hidden', !isLocalDevHost);
         btnDesktopTestMode.textContent = isUnlocked ? '🧪 Modo Teste (Ativo)' : '🔒 Modo Teste (Dev)';
       }
       const btnNavConfig = document.querySelector('.nav-item[data-nav="config"]');
@@ -4046,6 +4068,25 @@
         const willOpen = testBanner?.classList.contains('hidden');
         sessionStorage.setItem('rsdev_test_banner_open', willOpen ? '1' : '0');
         syncTestModeUi();
+
+    const clientTestBanner = document.getElementById('desktop-client-test-banner');
+    const btnClientTestMode = document.getElementById('btn-client-test-mode');
+    btnClientTestMode?.addEventListener('click', () => {
+      const opening = clientTestBanner?.classList.contains('hidden');
+      clientTestBanner?.classList.toggle('hidden', !opening);
+      btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
+      clientTestBanner?.classList.add('hidden');
+      if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
+    document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
+    document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
+    document.getElementById('btn-ctest-roms')?.addEventListener('click', () => document.getElementById('btn-test-roms')?.click());
+    document.getElementById('btn-ctest-cd')?.addEventListener('click', () => document.getElementById('btn-test-cd')?.click());
+    document.getElementById('btn-ctest-rotas')?.addEventListener('click', () => document.getElementById('btn-test-rotas')?.click());
+    document.getElementById('btn-ctest-clear')?.addEventListener('click', () => document.getElementById('btn-test-clear')?.click());
         return;
       }
       if (devTestPinInput) devTestPinInput.value = '';
@@ -4079,6 +4120,25 @@
       sessionStorage.setItem('rsdev_test_banner_open', '1');
       closeDevTestModal();
       syncTestModeUi();
+
+    const clientTestBanner = document.getElementById('desktop-client-test-banner');
+    const btnClientTestMode = document.getElementById('btn-client-test-mode');
+    btnClientTestMode?.addEventListener('click', () => {
+      const opening = clientTestBanner?.classList.contains('hidden');
+      clientTestBanner?.classList.toggle('hidden', !opening);
+      btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
+      clientTestBanner?.classList.add('hidden');
+      if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
+    document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
+    document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
+    document.getElementById('btn-ctest-roms')?.addEventListener('click', () => document.getElementById('btn-test-roms')?.click());
+    document.getElementById('btn-ctest-cd')?.addEventListener('click', () => document.getElementById('btn-test-cd')?.click());
+    document.getElementById('btn-ctest-rotas')?.addEventListener('click', () => document.getElementById('btn-test-rotas')?.click());
+    document.getElementById('btn-ctest-clear')?.addEventListener('click', () => document.getElementById('btn-test-clear')?.click());
       showDesktopToast('Modo Teste liberado até você sair do sistema!');
     });
     document.getElementById('btn-test-close')?.addEventListener('click', () => {
@@ -4086,11 +4146,49 @@
       sessionStorage.removeItem('rsdev_test_banner_open');
       sessionStorage.removeItem('rsdev_dev_print_unlocked');
       syncTestModeUi();
+
+    const clientTestBanner = document.getElementById('desktop-client-test-banner');
+    const btnClientTestMode = document.getElementById('btn-client-test-mode');
+    btnClientTestMode?.addEventListener('click', () => {
+      const opening = clientTestBanner?.classList.contains('hidden');
+      clientTestBanner?.classList.toggle('hidden', !opening);
+      btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
+      clientTestBanner?.classList.add('hidden');
+      if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
+    document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
+    document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
+    document.getElementById('btn-ctest-roms')?.addEventListener('click', () => document.getElementById('btn-test-roms')?.click());
+    document.getElementById('btn-ctest-cd')?.addEventListener('click', () => document.getElementById('btn-test-cd')?.click());
+    document.getElementById('btn-ctest-rotas')?.addEventListener('click', () => document.getElementById('btn-test-rotas')?.click());
+    document.getElementById('btn-ctest-clear')?.addEventListener('click', () => document.getElementById('btn-test-clear')?.click());
       if (typeof syncPrintLockUi === 'function') syncPrintLockUi();
       showDesktopToast('Modo Teste bloqueado novamente.');
     });
 
     syncTestModeUi();
+
+    const clientTestBanner = document.getElementById('desktop-client-test-banner');
+    const btnClientTestMode = document.getElementById('btn-client-test-mode');
+    btnClientTestMode?.addEventListener('click', () => {
+      const opening = clientTestBanner?.classList.contains('hidden');
+      clientTestBanner?.classList.toggle('hidden', !opening);
+      btnClientTestMode.textContent = opening ? '🧪 Modo Teste Cliente (Ativo)' : '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-close')?.addEventListener('click', () => {
+      clientTestBanner?.classList.add('hidden');
+      if (btnClientTestMode) btnClientTestMode.textContent = '🧪 Modo Teste (Cliente)';
+    });
+    document.getElementById('btn-ctest-all')?.addEventListener('click', () => document.getElementById('btn-test-all')?.click());
+    document.getElementById('btn-ctest-movs')?.addEventListener('click', () => document.getElementById('btn-test-movs')?.click());
+    document.getElementById('btn-ctest-prods')?.addEventListener('click', () => document.getElementById('btn-test-prods')?.click());
+    document.getElementById('btn-ctest-roms')?.addEventListener('click', () => document.getElementById('btn-test-roms')?.click());
+    document.getElementById('btn-ctest-cd')?.addEventListener('click', () => document.getElementById('btn-test-cd')?.click());
+    document.getElementById('btn-ctest-rotas')?.addEventListener('click', () => document.getElementById('btn-test-rotas')?.click());
+    document.getElementById('btn-ctest-clear')?.addEventListener('click', () => document.getElementById('btn-test-clear')?.click());
     document.getElementById('btn-test-clear')?.addEventListener('click', async () => {
       sessionStorage.setItem('rsdev_test_hidden', '1');
       let clearedOnServer = false;
