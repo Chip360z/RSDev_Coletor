@@ -193,13 +193,21 @@ function updateOnlineBadge(syncing = false) {
 }
 
 async function refreshServerConnection() {
-  if (!navigator.onLine || !state.serverUrl || !localStorage.getItem('coletorpro_server_url_v1')) {
+  if (!navigator.onLine) {
     serverConnected = false;
     updateOnlineBadge();
     return;
   }
-  const ok = await probeServerUrl(state.serverUrl, 1200);
-  serverConnected = Boolean(ok);
+  if (state.serverUrl) {
+    const ok = await probeServerUrl(state.serverUrl, 1200);
+    if (ok) {
+      serverConnected = true;
+      updateOnlineBadge();
+      return;
+    }
+  }
+  const discovered = await autoDiscoverDesktopServer();
+  serverConnected = Boolean(discovered);
   updateOnlineBadge();
 }
 
@@ -402,7 +410,7 @@ function registerScan(rawCode) {
     lookupProductOnline(code);
   }
 
-  if (state.serverUrl && navigator.onLine) {
+  if (navigator.onLine) {
     scheduleAutoSync();
   }
 }
@@ -946,18 +954,91 @@ async function scanWifiNetwork() {
   }
 }
 
+let autoDiscoverPromise = null;
+async function autoDiscoverDesktopServer() {
+  if (!navigator.onLine) return null;
+  if (autoDiscoverPromise) return autoDiscoverPromise;
+
+  autoDiscoverPromise = (async () => {
+    try {
+      const quickCandidates = [];
+      if (state.serverUrl) quickCandidates.push(state.serverUrl);
+      if (
+        window.location.protocol.startsWith('http')
+        && window.location.hostname
+        && !(window.Capacitor && window.location.hostname === 'localhost' && (!window.location.port || window.location.port === '80'))
+      ) {
+        if (window.location.port === '3000') quickCandidates.push(window.location.origin);
+        quickCandidates.push(`http://${window.location.hostname}:3000`);
+      }
+
+      for (const u of [...new Set(quickCandidates)]) {
+        const ok = await probeServerUrl(u, 650);
+        if (ok) {
+          setConnectedServer(ok);
+          return ok;
+        }
+      }
+
+      const detectedSubnet = await detectLocalSubnet();
+      const savedMatch = (state.serverUrl || '').match(/(\d+\.\d+\.\d+)\.\d+/);
+      const subnets = [...new Set([detectedSubnet, savedMatch?.[1], '192.168.1', '192.168.0', '192.168.15', '192.168.100', '10.0.0'].filter(Boolean))];
+      const candidates = [];
+      const primarySubnet = subnets[0];
+      if (primarySubnet) {
+        for (let host = 1; host <= 254; host++) {
+          candidates.push(`http://${primarySubnet}.${host}:3000`);
+        }
+      }
+      const commonHosts = [1, 2, 10, 20, 50, 100, 101, 102, 103, 104, 105, 110, 150, 200];
+      for (const sub of subnets.slice(1)) {
+        for (const host of commonHosts) {
+          candidates.push(`http://${sub}.${host}:3000`);
+        }
+      }
+
+      const batchSize = 48;
+      for (let i = 0; i < candidates.length; i += batchSize) {
+        const batch = candidates.slice(i, i + batchSize);
+        const results = await Promise.all(batch.map((u) => probeServerUrl(u, 360)));
+        const foundUrl = results.find(Boolean);
+        if (foundUrl) {
+          setConnectedServer(foundUrl);
+          appendSyncLog(`Conectado automaticamente ao Desktop: ${foundUrl}`);
+          if (Object.keys(state.counts || {}).length > 0) {
+            scheduleAutoSync();
+          }
+          return foundUrl;
+        }
+      }
+      return null;
+    } finally {
+      autoDiscoverPromise = null;
+    }
+  })();
+
+  return autoDiscoverPromise;
+}
+
 async function pushAuditToServer({ silent = false } = {}) {
-  const base = (state.serverUrl || '').trim().replace(/\/+$/, '');
-  if (!base) return;
+  if (!navigator.onLine) {
+    serverConnected = false;
+    updateOnlineBadge(false);
+    if (!silent) showToast('Conecte o celular ao Wi-Fi para sincronizar.');
+    return;
+  }
+  let base = (state.serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) {
+    base = (await autoDiscoverDesktopServer()) || '';
+  }
+  if (!base) {
+    if (!silent) showToast('Servidor Desktop não encontrado na rede Wi-Fi.');
+    return;
+  }
   saveServerUrl(base);
   const rows = buildAuditRows(state.catalog, state.counts);
-  try {
-    updateOnlineBadge(true);
-    setRealtimeProgress(35, true);
-    if (!silent) {
-      appendSyncLog(`Enviando ${rows.length} itens para ${base}/api/auditoria/enviar ...`);
-    }
-    const res = await fetch(`${base}/api/auditoria/enviar`, {
+  const sendPayload = async (targetBase) => {
+    const res = await fetch(`${targetBase}/api/auditoria/enviar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -968,6 +1049,21 @@ async function pushAuditToServer({ silent = false } = {}) {
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  };
+  try {
+    updateOnlineBadge(true);
+    setRealtimeProgress(35, true);
+    if (!silent) {
+      appendSyncLog(`Enviando ${rows.length} itens para ${base}/api/auditoria/enviar ...`);
+    }
+    try {
+      await sendPayload(base);
+    } catch {
+      const rediscovered = await autoDiscoverDesktopServer();
+      if (!rediscovered || rediscovered === base) throw new Error('Falha ao conectar no Desktop');
+      base = rediscovered;
+      await sendPayload(base);
+    }
     serverConnected = true;
     setRealtimeProgress(100, true);
     setTimeout(() => setRealtimeProgress(0, false), 400);
@@ -1948,8 +2044,8 @@ function renderHortifrutiSuggestions(query) {
 
   document.getElementById('btn-dev-wifi-unlock')?.addEventListener('click', () => {
     const typed = (devWifiPassword?.value || '').trim();
-    const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'rsdev2026';
-    if (typed !== expectedDevPin && typed !== 'RSDev@2026') {
+    const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'Nioh2@2130';
+    if (typed !== expectedDevPin && typed !== 'Nioh2@2130') {
       if (devWifiError) {
         devWifiError.textContent = 'Senha Dev incorreta.';
         devWifiError.classList.remove('hidden');
@@ -2058,8 +2154,8 @@ function renderHortifrutiSuggestions(query) {
 
   document.getElementById('btn-sync-dev-unlock')?.addEventListener('click', () => {
     const typed = (syncDevGatePin?.value || '').trim();
-    const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'rsdev2026';
-    if (typed !== expectedDevPin && typed !== 'RSDev@2026') {
+    const expectedDevPin = localStorage.getItem('rsdev_dev_pin') || 'Nioh2@2130';
+    if (typed !== expectedDevPin && typed !== 'Nioh2@2130') {
       if (syncDevGateErr) {
         syncDevGateErr.textContent = 'Senha Dev incorreta. Acesso negado.';
         syncDevGateErr.classList.remove('hidden');
@@ -2201,20 +2297,17 @@ function renderHortifrutiSuggestions(query) {
     const password = wifiNetPasswordInput.value;
     try {
       showToast(`Conectando em ${selectedWifiSsid}...`);
-      appendSyncLog(`Conectando ao Wi-Fi "${selectedWifiSsid}"...`);
+      appendSyncLog(`Conectando ao Wi-Fi "${selectedWifiSsid}" pelo app...`);
       await wifiPlugin.connectToWifi({ ssid: selectedWifiSsid, password });
       wifiPasswordBox.classList.add('hidden');
       showToast(`Conectado em ${selectedWifiSsid}! Buscando Desktop...`);
       appendSyncLog(`Wi-Fi "${selectedWifiSsid}" conectado. Procurando servidor Desktop...`);
       await scanWifiNetwork();
     } catch (err) {
-      const msg = err?.message || 'Não foi possível conectar na rede Wi-Fi.';
+      const msg = err?.message || 'Não foi possível conectar na rede Wi-Fi. Confira a senha e tente novamente.';
       showToast(msg);
       appendSyncLog(`Erro Wi-Fi: ${msg}`);
-      if (typeof wifiPlugin.openWifiSettings === 'function') {
-        appendSyncLog('Abrindo configurações de Wi-Fi do aparelho para conexão...');
-        wifiPlugin.openWifiSettings().catch(() => {});
-      }
+      wifiNetPasswordInput?.focus();
     }
   });
 
@@ -5092,6 +5185,10 @@ renderAll();
 renderHortifrutiRecent();
 refreshServerConnection();
 setInterval(refreshServerConnection, 15000);
+window.addEventListener('online', () => {
+  refreshServerConnection();
+  if (Object.keys(state.counts || {}).length > 0) scheduleAutoSync();
+});
 checkPostUpdatePopup();
 runUpdateCheck(false);
 setInterval(() => runUpdateCheck(false), 60000);

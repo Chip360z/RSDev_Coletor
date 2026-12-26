@@ -133,6 +133,7 @@ html, body {
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1.15;
   white-space: nowrap;
 }
 
@@ -148,6 +149,15 @@ html, body {
 .subtitle {
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+.brand-text .subtitle {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-badges {

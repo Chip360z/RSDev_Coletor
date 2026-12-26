@@ -28,28 +28,42 @@
     }
     .hidden { display: none !important; }
 
-    /* Layout Sidebar + Main */
+    /* Layout Topbar Overlay + Main */
     .erp-layout {
       display: flex;
+      flex-direction: column;
       min-height: 100vh;
     }
     .sidebar {
-      width: 280px;
+      position: sticky;
+      top: 0;
+      z-index: 120;
+      width: 100%;
       flex-shrink: 0;
-      background: var(--sidebar-bg);
+      background: rgba(8, 13, 26, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       color: #e2e8f0;
       display: flex;
       flex-direction: column;
-      padding: 16px 12px;
-      border-right: 1px solid #1e293b;
+      padding: 10px 22px 12px;
+      border-bottom: 1px solid rgba(59, 130, 246, 0.28);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.48);
+    }
+    .sidebar-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     .sidebar-brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 6px 8px 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      margin-bottom: 12px;
     }
     .sidebar-brand h1 { font-size: 1rem; color: #fff; font-weight: 800; letter-spacing: 0.02em; }
     .version-pill {
@@ -57,39 +71,62 @@
       font-weight: 700; background: rgba(14, 165, 233, 0.18); color: #38bdf8;
       border: 1px solid rgba(14, 165, 233, 0.35); margin-top: 2px;
     }
+    .sidebar-right-tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .sidebar-user {
-      display: flex; align-items: center; gap: 10px;
-      padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05);
-      margin-bottom: 14px;
+      display: flex; align-items: center; gap: 9px;
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .user-avatar {
-      width: 34px; height: 34px; border-radius: 50%;
+      width: 30px; height: 30px; border-radius: 50%;
       background: linear-gradient(135deg, #10b981, #2563eb);
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; color: #fff; font-size: 0.9rem; flex-shrink: 0;
+      font-weight: 800; color: #fff; font-size: 0.85rem; flex-shrink: 0;
     }
-    .sidebar-user strong { display: block; font-size: 0.86rem; color: #fff; }
-    .sidebar-user span { font-size: 0.72rem; color: #94a3b8; }
+    .sidebar-user strong { display: block; font-size: 0.82rem; color: #fff; line-height: 1.15; }
+    .sidebar-user span { font-size: 0.68rem; color: #94a3b8; }
 
-    .nav-menu { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-menu {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
     .nav-item {
-      display: flex; align-items: center; gap: 8px; width: 100%;
-      padding: 10px 12px; border: none; border-radius: 9px;
-      background: transparent; color: #cbd5e1; font-size: 0.86rem; font-weight: 600;
-      cursor: pointer; text-align: left; transition: background 0.15s, color 0.15s;
+      display: inline-flex; align-items: center; gap: 6px; width: auto;
+      padding: 7px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      color: #cbd5e1; font-size: 0.81rem; font-weight: 600;
+      cursor: pointer; text-align: left;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
       white-space: nowrap;
-      overflow: hidden;
     }
-    .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-item:hover {
+      transform: translateY(-1px);
+      background: rgba(30, 41, 59, 0.92);
+      border-color: rgba(96, 165, 250, 0.45);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.45);
+    }
     .nav-item.active {
-      background: rgba(37, 99, 235, 0.22);
-      color: #60a5fa;
-      border-left: 3px solid #3b82f6;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.34), rgba(16, 185, 129, 0.2));
+      color: #f8fafc;
+      border-color: rgba(96, 165, 250, 0.72);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
+    .nav-item .version-pill { margin-top: 0; margin-left: 3px; }
     .sidebar-footer {
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex; flex-direction: column; gap: 6px;
+      display: flex; align-items: center; gap: 6px;
     }
 
     /* Main Content */
@@ -237,7 +274,7 @@
 
     /* Dark Modals & Login Screen */
     .desktop-toast {
-      position: fixed; bottom: 20px; right: 20px; z-index: 360;
+      position: fixed; bottom: 20px; right: 20px; z-index: 100001;
       background: #0f172a; color: #fff; border: 1px solid var(--accent);
       padding: 12px 18px; border-radius: 12px; font-size: 0.88rem;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); max-width: 380px;
@@ -293,21 +330,12 @@
     .seal-badge span { color: #94a3b8; font-size: 0.62rem; margin-top: 2px; }
     .seal-badge.seal-cyan { border-color: rgba(14, 165, 233, 0.35); }
     .seal-badge.seal-blue { border-color: rgba(59, 130, 246, 0.35); }
+    @media print {
+      body:not(.dev-print-allowed) * { display: none !important; }
+    }
   </style>
 </head>
 <body>
-  <!-- Marca d'água anti-plágio -->
-  <div id="rsdev-watermark" aria-hidden="true" style="position:fixed; inset:0; z-index:9999; pointer-events:none; user-select:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; opacity:0.13;">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="190" height="190">
-      <rect x="2" y="2" width="60" height="60" rx="15" fill="none" stroke="#10b981" stroke-width="3.2" />
-      <circle cx="49" cy="15" r="2.8" fill="#10b981" />
-      <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-      <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#cbd5e1" text-anchor="middle">RS</text>
-      <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-      <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
-    </svg>
-    <span style="font-family:Arial,sans-serif; font-size:1.35rem; font-weight:800; letter-spacing:2px; color:#cbd5e1;">RSDev Tecnologia Automação</span>
-  </div>
   <!-- Tela de Login -->
   <div id="desktop-login-screen" class="desktop-modal" style="background: #0f172a; z-index: 300;">
     <div class="desktop-modal-card" style="max-width: 390px;">
@@ -419,70 +447,80 @@
           <strong>ATUALIZADO</strong><span>Sempre Atual</span>
         </div>
       </div>
+      <!-- Marca d'água abaixo do login Desktop -->
+      <div aria-hidden="true" style="pointer-events:none; user-select:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; margin-top:14px; opacity:0.35;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="54" height="54">
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="none" stroke="#10b981" stroke-width="3.2" />
+          <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+          <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#cbd5e1" text-anchor="middle">RS</text>
+          <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+        </svg>
+        <span style="font-family:Arial,sans-serif; font-size:0.75rem; font-weight:800; letter-spacing:1px; color:#cbd5e1; text-align:center;">RSDev Tecnologia Automação</span>
+      </div>
     </div>
   </div>
 
   <!-- ERP Desktop App -->
   <div id="desktop-app" class="erp-layout hidden">
     <aside class="sidebar">
-      <div class="sidebar-brand">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="38" height="38" aria-label="RSDev">
-          <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1222" stroke="#10b981" stroke-width="3.2" />
-          <circle cx="49" cy="15" r="2.8" fill="#10b981" />
-          <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-          <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">RS</text>
-          <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-          <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
-        </svg>
-        <div>
-          <h1>ESTOQUE PRO</h1>
-          <span id="desktop-version" class="version-pill">v1.0.34</span>
+      <div class="sidebar-top-row">
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <div class="sidebar-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="38" height="38" aria-label="RSDev">
+              <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1222" stroke="#10b981" stroke-width="3.2" />
+              <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+              <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">RS</text>
+              <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+            </svg>
+            <div>
+              <h1>ESTOQUE PRO</h1>
+              <span id="desktop-version" class="version-pill">v1.0.34</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-right-tools">
+          <div class="topbar-actions">
+            <button id="btn-desktop-test-mode" class="btn btn-secondary btn-sm" type="button">🔒 Modo Teste (Dev)</button>
+            <div id="server-info" class="server-badge">● Conectado na Rede e Funcionando</div>
+            <a id="btn-coletor-pc-link" href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📱 Coletor no PC</a>
+          </div>
+
+          <div id="desktop-notif-wrap" style="position:relative;">
+            <button id="btn-desktop-notifs" type="button" class="btn btn-secondary btn-sm" title="Notificações" style="position:relative; padding:6px 10px;">
+              🔔
+              <span id="desktop-notif-badge" class="hidden" style="position:absolute; top:-5px; right:-5px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#ef4444; color:#fff; font-size:0.65rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; border:2px solid #080d1a;">0</span>
+            </button>
+            <div id="desktop-notif-panel" class="hidden" style="position:absolute; right:0; top:calc(100% + 8px); width:340px; max-width:90vw; max-height:380px; display:flex; flex-direction:column; background:rgba(15, 23, 42, 0.96); backdrop-filter:blur(16px); border:1px solid rgba(59, 130, 246, 0.35); border-radius:14px; box-shadow:0 20px 50px rgba(0, 0, 0, 0.65); z-index:260; overflow:hidden;">
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-bottom:1px solid rgba(255,255,255,0.08);">
+                <strong style="font-size:0.86rem; color:#f8fafc;">🔔 Notificações</strong>
+                <button type="button" id="btn-clear-notifs" class="btn btn-secondary btn-sm" style="padding:3px 8px; font-size:0.72rem;">Limpar</button>
+              </div>
+              <div id="desktop-notif-list" style="overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:6px; max-height:320px;">
+                <div style="padding:18px 10px; text-align:center; color:#94a3b8; font-size:0.8rem;">Nenhuma notificação recente.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sidebar-user">
+            <div class="user-avatar" id="sidebar-avatar">A</div>
+            <div>
+              <strong id="sidebar-operator-name">Administrador</strong>
+              <span>RSDev • Sessão Segura</span>
+            </div>
+          </div>
+
+          <div class="sidebar-footer">
+            <button type="button" id="btn-desktop-logout" class="nav-item" style="border-color:rgba(239,68,68,0.35); color:#fca5a5;">🚪 Sair</button>
+          </div>
         </div>
       </div>
 
-      <div class="sidebar-user">
-        <div class="user-avatar" id="sidebar-avatar">A</div>
-        <div>
-          <strong id="sidebar-operator-name">Administrador</strong>
-          <span>RSDev • Sessão Segura</span>
-        </div>
-      </div>
-
-      <nav class="nav-menu">
-        <button type="button" class="nav-item active" data-nav="dashboard">🏠 Dashboard</button>
-        <button type="button" class="nav-item" id="btn-nav-movimento">📥 Registrar Movimento (F2)</button>
-        <button type="button" class="nav-item" data-nav="inventario">📦 Inventário (Secos) <span id="badge-seco" class="version-pill" style="margin-left:auto; background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
-        <button type="button" class="nav-item" data-nav="hortifruti">🥬 Hortifrúti <span id="badge-hf" class="version-pill" style="margin-left:auto; background:rgba(16,185,129,0.18); color:#34d399;">0</span></button>
-        <button type="button" class="nav-item" data-nav="descartaveis">🥤 Descartáveis <span id="badge-desc" class="version-pill" style="margin-left:auto; background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
-        <button type="button" class="nav-item" data-nav="romaneios">📑 Romaneios <span id="badge-romaneios" class="version-pill" style="margin-left:auto; background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
-        <button type="button" class="nav-item" data-nav="solicitacoes">📩 Solicitações <span id="badge-solicitacoes" class="version-pill" style="margin-left:auto; background:rgba(245,158,11,0.2); color:#fbbf24;">0</span></button>
-        <button type="button" class="nav-item" data-nav="cd-pedidos">🏭 Pedidos do CD <span id="badge-cd-pedidos" class="version-pill" style="margin-left:auto; background:rgba(56,189,248,0.2); color:#38bdf8;">0</span></button>
-        <button type="button" class="nav-item" data-nav="rotas">🚛 Rotas (Chefe) <span id="badge-rotas-chefe" class="version-pill" style="margin-left:auto; background:rgba(245,158,11,0.2); color:#fbbf24;">0</span></button>
-        <button type="button" class="nav-item" data-nav="produtos">🏷️ Produtos Cadastrados <span id="badge-produtos" class="version-pill" style="margin-left:auto; background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
-        <button type="button" class="nav-item" data-nav="carga">📋 Carga &amp; Equipe</button>
-        <button type="button" class="nav-item" data-nav="config">⚙️ Configurações / Banco</button>
-      </nav>
-
-      <div class="sidebar-footer">
-        <button type="button" id="btn-desktop-logout" class="nav-item">🚪 Sair</button>
-      </div>
-    </aside>
-
-    <div class="main-area">
-      <header class="topbar">
-        <div>
-          <h2>Movimentações e Auditoria de Estoque</h2>
-          <p id="last-sync-meta" style="font-size:0.8rem; color:var(--muted); margin-top:2px;">Aguardando movimentações ou envio do coletor...</p>
-        </div>
-        <div class="topbar-actions">
-          <button id="btn-desktop-test-mode" class="btn btn-secondary btn-sm" type="button">🔒 Modo Teste (Dev)</button>
-          <div id="server-info" class="server-badge">● Conectado na Rede e Funcionando</div>
-          <button id="btn-desktop-print-lock" class="btn btn-secondary btn-sm" type="button">📸 Print: Bloqueado</button>
-          <a href="/coletor/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📱 Coletor no PC</a>
-        </div>
-      </header>
-
-      <div id="desktop-test-banner" class="card hidden" style="margin: 14px 24px 0; border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.1);">
+      <div id="desktop-test-banner" class="card hidden" style="margin: 0 0 10px; padding: 12px 16px; border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.1);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <strong style="color:#fbbf24;">🧪 MODO TESTE COMPLETO ATIVO</strong>
@@ -496,11 +534,50 @@
             <button type="button" id="btn-test-cd" class="btn btn-sm">🏭 Simular Pedidos CD</button>
             <button type="button" id="btn-test-rotas" class="btn btn-sm">🚛 Simular Rota (Chefe)</button>
             <button type="button" id="btn-test-upd" class="btn btn-secondary btn-sm">🔄 Popup Atualização</button>
+            <button type="button" id="btn-test-toggle-print" class="btn btn-secondary btn-sm">📸 Anti-Print: Ativo</button>
             <button type="button" id="btn-test-clear" class="btn btn-danger btn-sm">🧹 Limpar Teste</button>
             <button type="button" id="btn-test-close" class="btn btn-secondary btn-sm">Fechar</button>
           </div>
         </div>
       </div>
+
+      <header class="topbar" style="background:transparent; border-bottom:1px solid rgba(255,255,255,0.08); padding:0 0 10px; margin-bottom:10px;">
+        <div>
+          <h2>Movimentações e Auditoria de Estoque</h2>
+          <p id="last-sync-meta" style="font-size:0.8rem; color:var(--muted); margin-top:2px;">Aguardando movimentações ou envio do coletor...</p>
+        </div>
+      </header>
+
+      <nav class="nav-menu">
+        <button type="button" class="nav-item active" data-nav="dashboard">🏠 Dashboard</button>
+        <button type="button" class="nav-item" id="btn-nav-movimento">📥 Registrar Movimento (F2)</button>
+        <button type="button" class="nav-item" data-nav="inventario">📦 Inventário (Secos) <span id="badge-seco" class="version-pill" style="background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
+        <button type="button" class="nav-item" data-nav="hortifruti">🥬 Hortifrúti <span id="badge-hf" class="version-pill" style="background:rgba(16,185,129,0.18); color:#34d399;">0</span></button>
+        <button type="button" class="nav-item" data-nav="descartaveis">🥤 Descartáveis <span id="badge-desc" class="version-pill" style="background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
+        <button type="button" class="nav-item" data-nav="romaneios">📑 Romaneios <span id="badge-romaneios" class="version-pill" style="background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
+        <button type="button" class="nav-item" data-nav="solicitacoes">📩 Solicitações <span id="badge-solicitacoes" class="version-pill" style="background:rgba(245,158,11,0.2); color:#fbbf24;">0</span></button>
+        <button type="button" class="nav-item" data-nav="cd-pedidos">🏭 Pedidos do CD <span id="badge-cd-pedidos" class="version-pill" style="background:rgba(56,189,248,0.2); color:#38bdf8;">0</span></button>
+        <button type="button" class="nav-item" data-nav="rotas">🚛 Rotas (Chefe) <span id="badge-rotas-chefe" class="version-pill" style="background:rgba(245,158,11,0.2); color:#fbbf24;">0</span></button>
+        <button type="button" class="nav-item" data-nav="produtos">🏷️ Produtos Cadastrados <span id="badge-produtos" class="version-pill" style="background:rgba(56,189,248,0.18); color:#38bdf8;">0</span></button>
+        <button type="button" class="nav-item" data-nav="carga">📋 Carga &amp; Equipe</button>
+        <button type="button" class="nav-item" data-nav="config">⚙️ Configurações / Banco</button>
+      </nav>
+
+      <!-- Marca d'água centralizada abaixo do menu -->
+      <div id="rsdev-watermark" aria-hidden="true" style="pointer-events:none; user-select:none; display:flex; align-items:center; justify-content:center; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); opacity:0.45;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26">
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="none" stroke="#10b981" stroke-width="3.2" />
+          <circle cx="49" cy="15" r="2.8" fill="#10b981" />
+          <path d="M18 24 L11 32 L18 40" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="32" y="38" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" fill="#cbd5e1" text-anchor="middle">RS</text>
+          <path d="M46 24 L53 32 L46 40" fill="none" stroke="#0ea5e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="23" y="45" width="18" height="3" rx="1.5" fill="#0ea5e9" />
+        </svg>
+        <span style="font-family:Arial,sans-serif; font-size:0.75rem; font-weight:800; letter-spacing:1px; color:#cbd5e1;">RSDev Tecnologia Automação</span>
+      </div>
+    </aside>
+
+    <div class="main-area">
 
       <div class="main-body">
         <!-- Painel Dashboard (Movimentações unificadas) -->
@@ -1469,7 +1546,10 @@
       <form id="dev-test-auth-form" style="display:flex; flex-direction:column; gap:12px;">
         <div>
           <label for="dev-test-pin-input">Senha Dev</label>
-          <input type="password" id="dev-test-pin-input" placeholder="Digite a senha Dev..." autocomplete="off" required />
+          <div class="pw-input-wrap">
+            <input type="password" id="dev-test-pin-input" placeholder="Digite a senha Dev..." autocomplete="off" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="dev-test-pin-input" title="Mostrar/ocultar senha">👁️</button>
+          </div>
           <div id="dev-test-pin-error" class="hidden" style="margin-top:6px; color:#f87171; font-size:0.82rem; font-weight:600;">
             Senha Dev incorreta. Acesso ao Modo Teste negado.
           </div>
@@ -1487,6 +1567,14 @@
     let dashFilter = 'all';
 
     window.switchNav = (navId) => {
+      if (navId === 'config' && sessionStorage.getItem('rsdev_test_mode_unlocked') !== '1') {
+        showDesktopToast('🔒 Configurações / Banco disponível apenas no Modo Dev!');
+        if (devTestPinInput) devTestPinInput.value = '';
+        devTestPinError?.classList.add('hidden');
+        devTestModal?.classList.remove('hidden');
+        setTimeout(() => devTestPinInput?.focus(), 40);
+        return;
+      }
       document.querySelectorAll('.nav-item[data-nav]').forEach((b) => {
         b.classList.toggle('active', b.dataset.nav === navId);
       });
@@ -1563,16 +1651,25 @@
         updatedAt: now,
       };
 
-      const res = await fetch('/api/auditoria/enviar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sentAt: now,
-          operador: { nome: opName },
-          itens: [item],
-        }),
-      });
-      if (res.ok) {
+      let savedOk = false;
+      try {
+        const res = await fetch('/api/auditoria/enviar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sentAt: now,
+            operador: { nome: opName },
+            itens: [item],
+          }),
+        });
+        savedOk = res.ok;
+      } catch {}
+      if (!savedOk && isStaticDemoMode) {
+        desktopData.audits = [{ id: `AUD-DEMO-${Date.now()}`, sentAt: now, operador: { nome: opName }, itens: [item] }, ...(desktopData.audits || [])];
+        saveStaticDemoData();
+        savedOk = true;
+      }
+      if (savedOk) {
         document.getElementById('mov-form').reset();
         window.closeMovModal();
         await loadData();
@@ -1602,9 +1699,56 @@
       dataObj.rotas = (dataObj.rotas || []).filter((r) => !isTestRecord(r) && !String(r.id || '').startsWith('ROTA-T'));
     }
 
+    let isStaticDemoMode = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+    const coletorLinkEl = document.getElementById('btn-coletor-pc-link');
+    if (coletorLinkEl && isStaticDemoMode) {
+      coletorLinkEl.href = '../www/index.html';
+    }
+
+    function loadStaticDemoData() {
+      try {
+        const raw = localStorage.getItem('rsdev_gh_demo_db_v1');
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return {
+        employees: [],
+        audits: [],
+        catalog: [],
+        romaneios: [],
+        solicitacoes: [],
+        destinos: [],
+        rotas: [],
+        serverIps: [],
+        port: 3000,
+        appVersion: '1.0.40',
+      };
+    }
+
+    function saveStaticDemoData() {
+      if (!isStaticDemoMode) return;
+      try {
+        localStorage.setItem('rsdev_gh_demo_db_v1', JSON.stringify(desktopData));
+      } catch {}
+    }
+
     async function loadData() {
-      const res = await fetch('/api/desktop/dados', { cache: 'no-store' });
-      const fresh = await res.json();
+      let fresh = null;
+      if (!isStaticDemoMode) {
+        try {
+          const res = await fetch('/api/desktop/dados', { cache: 'no-store' });
+          if (res.ok) {
+            fresh = await res.json();
+          } else if (res.status === 404 || res.status === 405) {
+            isStaticDemoMode = true;
+          }
+        } catch {
+          isStaticDemoMode = true;
+        }
+      }
+      if (!fresh) {
+        fresh = loadStaticDemoData();
+        if (coletorLinkEl) coletorLinkEl.href = '../www/index.html';
+      }
       const localSols = (desktopData.solicitacoes || []).filter((s) => String(s.id || '').startsWith('SOL-T'));
       const localRoms = (desktopData.romaneios || []).filter((r) => String(r.id || '').startsWith('ROM-T'));
       const localAudits = (desktopData.audits || []).filter((a) => String(a.id || '').startsWith('AUD-TEST'));
@@ -1669,7 +1813,9 @@
     function renderAll() {
       const ips = (desktopData.serverIps || []).map((ip) => `http://${ip}:${desktopData.port}`).join(' • ');
       const serverInfoEl = document.getElementById('server-info');
-      serverInfoEl.textContent = ips ? '● Conectado na Rede e Funcionando' : `● Servidor Ativo (Porta ${desktopData.port})`;
+      serverInfoEl.textContent = isStaticDemoMode
+        ? '● Modo Demonstração (GitHub Pages)'
+        : (ips ? '● Conectado na Rede e Funcionando' : `● Servidor Ativo (Porta ${desktopData.port})`);
       if (ips) serverInfoEl.title = `Rede ativa: ${ips}`;
 
       const savedVer = localStorage.getItem('rsdev_desktop_last_ver');
@@ -3316,6 +3462,11 @@
             <td style="background:#e2e8f0;"></td>
             <td colspan="5"><b>Assinatura do Motorista:</b> ___________________________</td>
           </tr>
+          <tr>
+            <td colspan="5"><b>Assinatura do Responsável que Recebeu a Nota:</b> _____________________</td>
+            <td style="background:#e2e8f0;"></td>
+            <td colspan="5"><b>Assinatura do Responsável que Recebeu a Nota:</b> _____________________</td>
+          </tr>
         </table></body></html>`;
       const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -3356,6 +3507,7 @@
           <table><thead><tr><th>#</th><th>Produto / Mercadoria</th><th>Qtd / Peso</th><th>Sep.</th></tr></thead><tbody>${rowsHtml}</tbody></table>
           <p class="sig">Assinatura do Separador: _____________________________</p>
           <p class="sig" style="margin-top:16px;">Assinatura do Motorista: _____________________________</p>
+          <p class="sig" style="margin-top:16px;">Assinatura do Responsável que Recebeu a Nota: _____________________</p>
         </div>
       `;
       const pageSize = isSinglePortrait ? 'A4 portrait' : 'A4 landscape';
@@ -3419,7 +3571,69 @@
       }
     });
 
+    const desktopNotifs = [];
+    let desktopNotifsUnread = 0;
+
+    function renderDesktopNotifs() {
+      const badge = document.getElementById('desktop-notif-badge');
+      const listEl = document.getElementById('desktop-notif-list');
+      if (badge) {
+        badge.textContent = desktopNotifsUnread > 99 ? '99+' : String(desktopNotifsUnread);
+        badge.classList.toggle('hidden', desktopNotifsUnread <= 0);
+      }
+      if (!listEl) return;
+      if (desktopNotifs.length === 0) {
+        listEl.innerHTML = '<div style="padding:18px 10px; text-align:center; color:#94a3b8; font-size:0.8rem;">Nenhuma notificação recente.</div>';
+        return;
+      }
+      listEl.innerHTML = desktopNotifs.map((n) => `
+        <div style="padding:8px 10px; border-radius:9px; background:rgba(30,41,59,0.7); border:1px solid rgba(148,163,184,0.14); font-size:0.8rem; line-height:1.35;">
+          <div style="color:#f1f5f9;">${String(n.msg).replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+          <div style="color:#64748b; font-size:0.7rem; margin-top:3px;">${n.time}</div>
+        </div>
+      `).join('');
+    }
+
+    function pushDesktopNotif(msg) {
+      if (!msg) return;
+      desktopNotifs.unshift({ msg: String(msg), time: new Date().toLocaleTimeString('pt-BR') });
+      if (desktopNotifs.length > 30) desktopNotifs.length = 30;
+      const panel = document.getElementById('desktop-notif-panel');
+      if (!panel || panel.classList.contains('hidden')) {
+        desktopNotifsUnread++;
+      }
+      renderDesktopNotifs();
+    }
+
+    document.getElementById('btn-desktop-notifs')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const panel = document.getElementById('desktop-notif-panel');
+      if (!panel) return;
+      const opening = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !opening);
+      if (opening) {
+        desktopNotifsUnread = 0;
+        renderDesktopNotifs();
+      }
+    });
+
+    document.getElementById('btn-clear-notifs')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      desktopNotifs.length = 0;
+      desktopNotifsUnread = 0;
+      renderDesktopNotifs();
+    });
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('desktop-notif-wrap');
+      const panel = document.getElementById('desktop-notif-panel');
+      if (wrap && panel && !panel.classList.contains('hidden') && !wrap.contains(e.target)) {
+        panel.classList.add('hidden');
+      }
+    });
+
     function showDesktopToast(msg) {
+      pushDesktopNotif(msg);
       const toast = document.getElementById('desktop-toast');
       toast.textContent = msg;
       toast.classList.remove('hidden');
@@ -3643,6 +3857,10 @@
         sessionStorage.removeItem('rsdev_desktop_logged');
         sessionStorage.removeItem('rsdev_test_mode_unlocked');
         sessionStorage.removeItem('rsdev_test_banner_open');
+        sessionStorage.removeItem('rsdev_dev_print_unlocked');
+        document.body.classList.remove('dev-print-allowed');
+        const btnTogglePrint = document.getElementById('btn-test-toggle-print');
+        if (btnTogglePrint) btnTogglePrint.textContent = '📸 Anti-Print: Ativo';
         document.getElementById('desktop-test-banner')?.classList.add('hidden');
         const btnTest = document.getElementById('btn-desktop-test-mode');
         if (btnTest) btnTest.textContent = '🔒 Modo Teste (Dev)';
@@ -3655,10 +3873,43 @@
         const user = document.getElementById('dl-user').value.trim();
         const pin = document.getElementById('dl-pin').value.trim();
         errEl.style.display = 'none';
+        const tryStaticLogin = () => {
+          const uLow = user.toLowerCase();
+          if (uLow === 'admin' && (pin === '1234' || pin === 'Nioh2@2130')) {
+            return { ok: true, nome: 'Administrador' };
+          }
+          try {
+            const demoUsers = JSON.parse(localStorage.getItem('rsdev_gh_demo_users_v1') || '[]');
+            const match = demoUsers.find((u) => (u.cpf === user || u.matricula === user || String(u.nome || '').toLowerCase() === uLow) && u.pin === pin);
+            if (match) return { ok: true, nome: match.nome };
+          } catch {}
+          return { ok: false };
+        };
         try {
+          if (isStaticDemoMode) {
+            const st = tryStaticLogin();
+            if (!st.ok) { errEl.textContent = 'Usuário ou senha inválidos (Demo: admin / 1234).'; errEl.style.display = 'block'; return; }
+            sessionStorage.setItem('rsdev_desktop_logged', '1');
+            applyLoggedUser(st.nome);
+            screen.classList.add('hidden');
+            appEl.classList.remove('hidden');
+            showDesktopToast(`Bem-vindo, ${st.nome}! (Modo Demonstração)`);
+            return;
+          }
           const res = await fetch('/api/auth/login', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pin }),
           });
+          if (res.status === 404 || res.status === 405) {
+            isStaticDemoMode = true;
+            const st = tryStaticLogin();
+            if (!st.ok) { errEl.textContent = 'Usuário ou senha inválidos (Demo: admin / 1234).'; errEl.style.display = 'block'; return; }
+            sessionStorage.setItem('rsdev_desktop_logged', '1');
+            applyLoggedUser(st.nome);
+            screen.classList.add('hidden');
+            appEl.classList.remove('hidden');
+            showDesktopToast(`Bem-vindo, ${st.nome}! (Modo Demonstração)`);
+            return;
+          }
           const data = await res.json().catch(() => ({}));
           if (!res.ok) { errEl.textContent = data.error || 'Usuário ou senha inválidos.'; errEl.style.display = 'block'; return; }
           sessionStorage.setItem('rsdev_desktop_logged', '1');
@@ -3667,7 +3918,17 @@
           appEl.classList.remove('hidden');
           showDesktopToast(`Bem-vindo, ${data.operator?.nome || 'Administrador'}!`);
         } catch {
-          errEl.textContent = 'Erro de conexão com o servidor Desktop.';
+          isStaticDemoMode = true;
+          const st = tryStaticLogin();
+          if (st.ok) {
+            sessionStorage.setItem('rsdev_desktop_logged', '1');
+            applyLoggedUser(st.nome);
+            screen.classList.add('hidden');
+            appEl.classList.remove('hidden');
+            showDesktopToast(`Bem-vindo, ${st.nome}! (Modo Demonstração)`);
+            return;
+          }
+          errEl.textContent = 'Usuário ou senha inválidos (Demo: admin / 1234).';
           errEl.style.display = 'block';
         }
       });
@@ -3680,18 +3941,60 @@
         const matricula = document.getElementById('dr-mat').value.trim();
         const cargo = document.getElementById('dr-role').value.trim();
         const pin = document.getElementById('dr-pin').value.trim();
-        const res = await fetch('/api/funcionarios', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, cpf, matricula, cargo, pin }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { regMsg.style.color = '#f87171'; regMsg.textContent = data.error || 'Não foi possível cadastrar.'; regMsg.style.display = 'block'; return; }
-        regForm.reset();
-        sessionStorage.setItem('rsdev_desktop_logged', '1');
-        applyLoggedUser(data.employee?.nome || nome);
-        screen.classList.add('hidden');
-        appEl.classList.remove('hidden');
-        showDesktopToast(`Cadastro criado! Bem-vindo, ${data.employee?.nome || nome}!`);
-        loadData();
+        const saveStaticUser = () => {
+          try {
+            const demoUsers = JSON.parse(localStorage.getItem('rsdev_gh_demo_users_v1') || '[]');
+            demoUsers.push({ nome, cpf, matricula, cargo, pin });
+            localStorage.setItem('rsdev_gh_demo_users_v1', JSON.stringify(demoUsers));
+          } catch {}
+        };
+        try {
+          if (isStaticDemoMode) {
+            saveStaticUser();
+            regForm.reset();
+            sessionStorage.setItem('rsdev_desktop_logged', '1');
+            applyLoggedUser(nome);
+            screen.classList.add('hidden');
+            appEl.classList.remove('hidden');
+            showDesktopToast(`Cadastro criado! Bem-vindo, ${nome}!`);
+            loadData();
+            return;
+          }
+          const res = await fetch('/api/funcionarios', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, cpf, matricula, cargo, pin }),
+          });
+          if (res.status === 404 || res.status === 405) {
+            isStaticDemoMode = true;
+            saveStaticUser();
+            regForm.reset();
+            sessionStorage.setItem('rsdev_desktop_logged', '1');
+            applyLoggedUser(nome);
+            screen.classList.add('hidden');
+            appEl.classList.remove('hidden');
+            showDesktopToast(`Cadastro criado! Bem-vindo, ${nome}!`);
+            loadData();
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) { regMsg.style.color = '#f87171'; regMsg.textContent = data.error || 'Não foi possível cadastrar.'; regMsg.style.display = 'block'; return; }
+          regForm.reset();
+          sessionStorage.setItem('rsdev_desktop_logged', '1');
+          applyLoggedUser(data.employee?.nome || nome);
+          screen.classList.add('hidden');
+          appEl.classList.remove('hidden');
+          showDesktopToast(`Cadastro criado! Bem-vindo, ${data.employee?.nome || nome}!`);
+          loadData();
+        } catch {
+          isStaticDemoMode = true;
+          saveStaticUser();
+          regForm.reset();
+          sessionStorage.setItem('rsdev_desktop_logged', '1');
+          applyLoggedUser(nome);
+          screen.classList.add('hidden');
+          appEl.classList.remove('hidden');
+          showDesktopToast(`Cadastro criado! Bem-vindo, ${nome}!`);
+          loadData();
+        }
       });
     }
 
@@ -3709,6 +4012,13 @@
       if (btnDesktopTestMode) {
         btnDesktopTestMode.textContent = isUnlocked ? '🧪 Modo Teste (Ativo)' : '🔒 Modo Teste (Dev)';
       }
+      const btnNavConfig = document.querySelector('.nav-item[data-nav="config"]');
+      if (btnNavConfig) {
+        btnNavConfig.textContent = isUnlocked ? '⚙️ Configurações / Banco' : '🔒 Configurações / Banco';
+      }
+      if (!isUnlocked && document.getElementById('panel-config')?.classList.contains('active')) {
+        window.switchNav('dashboard');
+      }
       document.getElementById('btn-test-chefe-lib')?.classList.toggle('hidden', !isUnlocked);
       if (!isUnlocked) {
         testBanner?.classList.add('hidden');
@@ -3721,7 +4031,12 @@
 
     function closeDevTestModal() {
       devTestModal?.classList.add('hidden');
-      if (devTestPinInput) devTestPinInput.value = '';
+      if (devTestPinInput) {
+        devTestPinInput.value = '';
+        devTestPinInput.type = 'password';
+      }
+      const toggleBtn = devTestModal?.querySelector('[data-toggle-pw="dev-test-pin-input"]');
+      if (toggleBtn) toggleBtn.textContent = '👁️';
       devTestPinError?.classList.add('hidden');
     }
 
@@ -3753,12 +4068,13 @@
     document.getElementById('dev-test-auth-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const pin = (devTestPinInput?.value || '').trim();
-      if (pin !== 'RSDev@2026') {
+      if (pin !== 'Nioh2@2130') {
         devTestPinError?.classList.remove('hidden');
         devTestPinInput?.select();
         devTestPinInput?.focus();
         return;
       }
+      sessionStorage.setItem('rsdev_desktop_logged', '1');
       sessionStorage.setItem('rsdev_test_mode_unlocked', '1');
       sessionStorage.setItem('rsdev_test_banner_open', '1');
       closeDevTestModal();
@@ -3766,8 +4082,12 @@
       showDesktopToast('Modo Teste liberado até você sair do sistema!');
     });
     document.getElementById('btn-test-close')?.addEventListener('click', () => {
-      sessionStorage.setItem('rsdev_test_banner_open', '0');
+      sessionStorage.removeItem('rsdev_test_mode_unlocked');
+      sessionStorage.removeItem('rsdev_test_banner_open');
+      sessionStorage.removeItem('rsdev_dev_print_unlocked');
       syncTestModeUi();
+      if (typeof syncPrintLockUi === 'function') syncPrintLockUi();
+      showDesktopToast('Modo Teste bloqueado novamente.');
     });
 
     syncTestModeUi();
@@ -4238,38 +4558,107 @@
       showDesktopToast('Modo Teste: Produtos, Movimentos, Romaneios, Pedidos CD e Rotas simulados!');
     });
 
-    let desktopPrintBlocked = true;
-    const btnPrintLock = document.getElementById('btn-desktop-print-lock');
-    btnPrintLock?.addEventListener('click', () => {
-      if (!desktopPrintBlocked) {
-        desktopPrintBlocked = true;
-        btnPrintLock.textContent = '📸 Print: Bloqueado';
-        showDesktopToast('Print de tela bloqueado novamente.');
-        return;
+    // Proteção Anti-Print (PrintScreen, Win + Shift + S, Ctrl + P, perda de foco)
+    const btnTestTogglePrint = document.getElementById('btn-test-toggle-print');
+    function isPrintProtectionActive() {
+      const devUnlocked = sessionStorage.getItem('rsdev_test_mode_unlocked') === '1';
+      const printBypassed = devUnlocked && sessionStorage.getItem('rsdev_dev_print_unlocked') === '1';
+      return !printBypassed;
+    }
+    function syncPrintLockUi() {
+      const active = isPrintProtectionActive();
+      document.body.classList.toggle('dev-print-allowed', !active);
+      if (btnTestTogglePrint) {
+        btnTestTogglePrint.textContent = active ? '📸 Anti-Print: Ativo' : '🔓 Anti-Print: Liberado (Dev)';
       }
-      const pin = prompt('Digite a senha Dev para liberar print de tela:');
-      if (pin === null) return;
-      if (pin.trim() !== 'rsdev2026') { showDesktopToast('Senha Dev incorreta. Print continua bloqueado.'); return; }
-      desktopPrintBlocked = false;
-      btnPrintLock.textContent = '📸 Print: Liberado (Dev)';
-      showDesktopToast('Print de tela liberado para o Dev!');
+      if (!active) deactivatePrintShield();
+    }
+
+    const printShield = document.createElement('div');
+    printShield.id = 'rsdev-print-shield';
+    printShield.style.cssText = 'position:fixed; inset:0; z-index:99999; background:#020617; color:#94a3b8; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; font-family:sans-serif; text-align:center; user-select:none;';
+    printShield.innerHTML = '<div style="font-size:2.4rem;">🔒</div><strong style="color:#f8fafc; font-size:1.1rem;">Tela Protegida • Captura Bloqueada</strong><span style="font-size:0.85rem;">RSDev Tecnologia Automação</span>';
+    document.body.appendChild(printShield);
+
+    let printShieldTimer = null;
+    function activatePrintShield(durationMs = 0) {
+      if (!isPrintProtectionActive()) return;
+      printShield.style.display = 'flex';
+      clearTimeout(printShieldTimer);
+      if (durationMs > 0) {
+        printShieldTimer = setTimeout(() => {
+          if (document.hasFocus() && !document.hidden) {
+            printShield.style.display = 'none';
+          }
+        }, durationMs);
+      }
+    }
+    function deactivatePrintShield() {
+      clearTimeout(printShieldTimer);
+      if (!isPrintProtectionActive() || (document.hasFocus() && !document.hidden)) {
+        printShield.style.display = 'none';
+      }
+    }
+
+    btnTestTogglePrint?.addEventListener('click', () => {
+      if (sessionStorage.getItem('rsdev_test_mode_unlocked') !== '1') return;
+      const nextBypass = isPrintProtectionActive();
+      sessionStorage.setItem('rsdev_dev_print_unlocked', nextBypass ? '1' : '0');
+      syncPrintLockUi();
+      showDesktopToast(nextBypass ? '🔓 Anti-Print desativado para o Dev!' : '📸 Anti-Print reativado!');
+    });
+    syncPrintLockUi();
+
+    document.addEventListener('contextmenu', (e) => {
+      if (!isPrintProtectionActive()) return;
+      e.preventDefault();
+      showDesktopToast('🔒 Botão direito / menu bloqueado pelo sistema!');
+    }, true);
+
+    window.addEventListener('blur', () => activatePrintShield());
+    window.addEventListener('focus', () => deactivatePrintShield());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) activatePrintShield();
+      else deactivatePrintShield();
     });
     window.addEventListener('keydown', (e) => {
-      if (!desktopPrintBlocked) return;
-      if ((e.ctrlKey && e.key.toLowerCase() === 'p') || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's')) {
-        e.preventDefault();
-        showDesktopToast('Captura/impressão bloqueada. Use a senha Dev para liberar.');
+      if (!isPrintProtectionActive()) return;
+      const k = e.key.toLowerCase();
+      if (e.key === 'Meta' || e.key === 'OS' || (e.metaKey && e.shiftKey)) {
+        activatePrintShield(1800);
+        showDesktopToast('🔒 Captura de tela bloqueada pelo sistema!');
+        return;
       }
-    });
-    window.addEventListener('keyup', (e) => {
-      if (!desktopPrintBlocked) return;
       if (e.key === 'PrintScreen') {
-        document.body.style.filter = 'blur(20px)';
+        e.preventDefault();
+        activatePrintShield(1800);
         try { navigator.clipboard?.writeText(''); } catch {}
-        setTimeout(() => { document.body.style.filter = ''; }, 1600);
-        showDesktopToast('Print de tela bloqueado! Libere com a senha Dev.');
+        showDesktopToast('🔒 Print de tela bloqueado pelo sistema!');
+        return;
       }
-    });
+      if ((e.ctrlKey && k === 'p') || (e.ctrlKey && e.shiftKey && k === 's')) {
+        e.preventDefault();
+        activatePrintShield(1500);
+        showDesktopToast('🔒 Captura/impressão bloqueada pelo sistema!');
+        return;
+      }
+      if (
+        e.key === 'F12'
+        || (e.ctrlKey && e.shiftKey && (k === 'i' || k === 'j' || k === 'c'))
+        || (e.ctrlKey && (k === 'u' || k === 's'))
+      ) {
+        e.preventDefault();
+        showDesktopToast('🔒 Inspeção / código-fonte bloqueado pelo sistema!');
+      }
+    }, true);
+    window.addEventListener('keyup', (e) => {
+      if (!isPrintProtectionActive()) return;
+      if (e.key === 'PrintScreen') {
+        activatePrintShield(1800);
+        try { navigator.clipboard?.writeText(''); } catch {}
+        showDesktopToast('🔒 Print de tela bloqueado pelo sistema!');
+      }
+    }, true);
 
     function updateDbFieldsVisibility() {
       const type = document.getElementById('db-type')?.value || 'local';

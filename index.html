@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RSDev • ColetorPro &amp; Estoque Pro</title>
+  <link rel="icon" type="image/svg+xml" href="./www/assets/rsdev-logo.svg" />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #131c2e;
+      --border: #24324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --accent: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #060b16 80%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .portal-card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .brand-logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 12px;
+      display: block;
+    }
+    h1 { font-size: 1.4rem; font-weight: 800; color: #fff; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 6px; line-height: 1.45; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 22px;
+    }
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .option-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 18px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text);
+      text-decoration: none;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .option-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .option-btn .icon { font-size: 2rem; }
+    .option-btn strong { font-size: 1rem; color: #fff; }
+    .option-btn span { font-size: 0.78rem; color: var(--muted); }
+    .demo-note {
+      margin-top: 18px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .demo-note code {
+      background: rgba(15, 23, 42, 0.8);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #34d399;
+    }
+    .watermark {
+      margin-top: 18px;
+      opacity: 0.4;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="portal-card">
+    <img src="./www/assets/rsdev-logo.svg" alt="RSDev" class="brand-logo" />
+    <h1>RSDev • Estoque Pro &amp; Coletor</h1>
+    <p class="subtitle">Sistema completo de auditoria de estoque, romaneios, rotas e coleta mobile.</p>
+
+    <div class="grid">
+      <a href="./desktop/index.html" class="option-btn">
+        <span class="icon">🖥️</span>
+        <strong>Painel Desktop (ERP)</strong>
+        <span>Dashboard, Romaneios, CD, Rotas e Relatórios</span>
+      </a>
+      <a href="./www/index.html" class="option-btn">
+        <span class="icon">📱</span>
+        <strong>Coletor Mobile (App)</strong>
+        <span>Bipagem de Secos, Hortifrúti e Descartáveis</span>
+      </a>
+    </div>
+
+    <div class="demo-note">
+      <strong>Acesso Demonstração (GitHub Pages):</strong><br />
+      Usuário: <code>admin</code> • Senha: <code>1234</code>
+    </div>
+
+    <div class="watermark">RSDev Tecnologia Automação</div>
+  </main>
+</body>
+</html>
