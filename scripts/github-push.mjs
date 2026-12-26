@@ -186,10 +186,35 @@ async function main() {
     run(`git tag -a "${tagName}" -m "Versão ${newVersion}"`);
   }
 
-  // 7. Envia código e tags para o GitHub
+  // 7. Envia código e tags para o GitHub (sincronizando se o remoto estiver à frente)
   const branch = runCapture('git branch --show-current') || 'main';
   console.log(`Enviando ${tagName} para origin/${branch}...`);
-  run(`git push -u origin "${branch}" --tags`);
+
+  try {
+    run(`git push -u origin "${branch}" --follow-tags`);
+  } catch {
+    console.log(`Sincronizando alterações remotas de origin/${branch}...`);
+    try {
+      run('git fetch origin --tags');
+    } catch {
+      // Ignora se ainda não houver tags/commits remotos
+    }
+
+    try {
+      run(`git pull --rebase origin "${branch}"`);
+    } catch {
+      // Se o histórico local foi iniciado do zero (ex: pasta baixada via ZIP), mescla mantendo os arquivos locais
+      try {
+        run('git rebase --abort');
+      } catch {
+        // Sem rebase ativo
+      }
+      run(`git pull --no-rebase --allow-unrelated-histories -X ours origin "${branch}"`);
+    }
+
+    run(`git push -u origin "${branch}"`);
+    run(`git push origin "${tagName}" --force`);
+  }
   console.log(`Projeto atualizado para ${tagName} e enviado para o GitHub com sucesso!`);
 }
 
