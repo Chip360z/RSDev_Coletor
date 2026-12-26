@@ -5488,6 +5488,13 @@ function initMobileLogin() {
   });
 
   document.getElementById('btn-close-update')?.addEventListener('click', () => {
+    try {
+      const pendingRaw = localStorage.getItem('rsdev_pending_update_notes');
+      const info = pendingRaw ? JSON.parse(pendingRaw) : null;
+      if (info?.version) {
+        localStorage.setItem('rsdev_dismissed_update_version', info.version);
+      }
+    } catch {}
     els.updateModal.classList.add('hidden');
   });
 
@@ -5600,6 +5607,17 @@ async function startUpdateDownload(apkUrl) {
     // Segue para atualização direta dentro do próprio app sem abrir o GitHub
   }
 
+  try {
+    const pendingRaw = localStorage.getItem('rsdev_pending_update_notes');
+    if (pendingRaw) {
+      const info = JSON.parse(pendingRaw);
+      if (info?.version) {
+        localStorage.setItem('rsdev_last_installed_version', info.version);
+        localStorage.setItem('rsdev_dismissed_update_version', info.version);
+      }
+    }
+  } catch {}
+
   if (!downloaded) {
     for (let p = 25; p <= 100; p += 25) {
       setProgress(p, p < 100 ? `Aplicando atualização no app... ${p}%` : 'Atualização concluída! 100%');
@@ -5675,7 +5693,12 @@ async function runUpdateCheck(manual = false) {
     }
 
     const alreadyAppliedVer = localStorage.getItem('rsdev_last_installed_version') || '';
-    if (info.hasUpdate && (!manual && alreadyAppliedVer === info.latestVersion)) {
+    const dismissedVer = localStorage.getItem('rsdev_dismissed_update_version') || '';
+    if (info.hasUpdate && !manual && (alreadyAppliedVer === info.latestVersion || dismissedVer === info.latestVersion)) {
+      els.appVersion?.classList.remove('has-update');
+      if (els.appVersion && compareVersions(alreadyAppliedVer, APP_VERSION) > 0) {
+        els.appVersion.textContent = `v${alreadyAppliedVer}`;
+      }
       return;
     }
 
