@@ -179,17 +179,12 @@ async function main() {
     run(`git tag -a "${tagName}" -m "Versão ${newVersion}"`);
   }
 
-  // 7. Envia código e tags para o GitHub (substituindo o remoto se necessário)
+  // 7. Envia código e tags para o GitHub (substituindo a branch remota pelo projeto local)
   const branch = runCapture('git branch --show-current') || 'main';
   console.log(`Enviando ${tagName} para origin/${branch} (${originUrl})...`);
 
-  try {
-    run(`git push -u origin "${branch}" --follow-tags`);
-  } catch {
-    console.log(`Substituindo branch remota origin/${branch} pelo projeto local...`);
-    run(`git push -f -u origin "${branch}"`);
-    run(`git push origin "${tagName}" --force`);
-  }
+  run(`git push -f -u origin "${branch}"`);
+  run(`git push origin "${tagName}" --force`);
   console.log(`Projeto atualizado para ${tagName} e enviado para o GitHub com sucesso!`);
 }
 

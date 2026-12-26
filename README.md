@@ -1,7 +1,7 @@
 # ColetorPro Mobile (RSDev • Auditoria de Estoque)
 
 <!-- VERSION_INFO_START -->
-> **Versão atual:** `v1.0.43` • **Atualizado em:** `26/12/2026` • [Baixar APK mais recente](https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk)
+> **Versão atual:** `v1.0.44` • **Atualizado em:** `26/12/2026` • [Baixar APK mais recente](https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk)
 <!-- VERSION_INFO_END -->
 
 Aplicativo Android (HTML/JS + Capacitor) para **bipagem, entrada/saída, hortifrúti e auditoria de estoque**, com suporte a:
@@ -17,9 +17,50 @@ Aplicativo Android (HTML/JS + Capacitor) para **bipagem, entrada/saída, hortifr
 
 ---
 
+## Estrutura do Projeto
+
+```text
+RSDev_Coletor/
+├── index.html                          # Portal inicial (GitHub Pages: Desktop ERP e Coletor Mobile)
+├── package.json                        # Scripts (desktop, apk, publish) e dependências
+├── capacitor.config.json               # Configuração do Capacitor (RSDev ColetorPro)
+├── README.md                           # Documentação e histórico automático de versões
+├── .github/
+│   └── workflows/
+│       └── update-readme.yml           # GitHub Actions: atualiza README, versão e gera Release do APK
+├── desktop/
+│   └── index.html                      # Painel Desktop (ERP): Dashboard, Romaneios, CD, Rotas, Modo Dev e Notificações
+├── www/                                # Aplicativo Mobile (Capacitor / Web)
+│   ├── index.html                      # Interface do coletor mobile e tela de login
+│   ├── version.json                    # Metadados da versão atual e URL do APK
+│   ├── manifest.json / sw.js           # Configuração PWA / Service Worker
+│   ├── assets/
+│   │   └── rsdev-logo.svg              # Logotipo RSDev
+│   ├── css/
+│   │   └── styles.css                  # Estilos do coletor mobile
+│   └── js/
+│       ├── app.js                      # Lógica principal, auto-descoberta Wi-Fi e sincronização
+│       ├── scanner.js                  # Leitura por câmera e feedback sonoro/háptico
+│       ├── storage.js                  # Persistência local e geração de auditoria/CSV
+│       ├── updater.js                  # Verificação de atualizações no GitHub
+│       └── version.js                  # Versão embutida do app
+├── scripts/
+│   ├── desktop-server.mjs              # Servidor HTTP local do Desktop + SSE + auto-update via GitHub
+│   └── github-push.mjs                 # Bump de versão, atualização do README e envio ao GitHub
+└── android/                            # Projeto nativo Android (Capacitor)
+    └── app/src/main/
+        ├── AndroidManifest.xml         # Permissões de rede, Wi-Fi, localização e câmera
+        └── java/com/coletorpro/mobile/
+            ├── MainActivity.java       # Activity principal com registro do plugin nativo
+            └── WifiConnectPlugin.java  # Plugin nativo de scan/conexão Wi-Fi e proteção anti-print
+```
+
+---
+
 ## Histórico de Atualizações
 
 <!-- CHANGELOG_START -->
+- **v1.0.44** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.43** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.42** (26/12/2026): Descrição do que foi atualizado
 - **v1.0.41** (26/12/2026): Descrição do que foi atualizado
@@ -34,7 +75,6 @@ Aplicativo Android (HTML/JS + Capacitor) para **bipagem, entrada/saída, hortifr
 - **v1.0.32** (17/12/2026): Descrição do que foi atualizado
 - **v1.0.31** (16/12/2026): Descrição do que foi atualizado
 - **v1.0.30** (16/12/2026): Descrição do que foi atualizado
-- **v1.0.29** (16/12/2026): Descrição do que foi atualizado
 <!-- CHANGELOG_END -->
 
 ---
