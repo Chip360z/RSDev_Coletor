@@ -12,7 +12,78 @@
     }
   ],
   "catalog": [],
-  "audits": [],
+  "audits": [
+    {
+      "id": "AUD-1798282702941",
+      "sentAt": "2026-12-26T10:58:22.675Z",
+      "operador": {
+        "id": "EMP-1797481450136",
+        "nome": "Rodrigo Cezar",
+        "matricula": "05762515770",
+        "cargo": "Operador de Coletor"
+      },
+      "totalItens": 3,
+      "itens": [
+        {
+          "code": "HF-BANANA_PRATA",
+          "sku": "",
+          "description": "Item não cadastrado",
+          "company": "",
+          "photo": "",
+          "location": "",
+          "category": "Seco",
+          "unit": "",
+          "expected": 0,
+          "counted": 1098,
+          "entries": 0,
+          "exits": 0,
+          "fardos": 0,
+          "diff": 1098,
+          "status": "uncataloged",
+          "operatorName": "",
+          "updatedAt": "2026-12-17T09:34:34.718Z"
+        },
+        {
+          "code": "HF-MELANCIA",
+          "sku": "",
+          "description": "Melancia",
+          "company": "Hortifrúti",
+          "photo": "",
+          "location": "",
+          "category": "Hortifrúti",
+          "unit": "kg",
+          "expected": 0,
+          "counted": 1700,
+          "entries": 0,
+          "exits": 0,
+          "fardos": 0,
+          "diff": 1700,
+          "status": "uncataloged",
+          "operatorName": "Rodrigo Cezar",
+          "updatedAt": "2026-12-17T14:54:14.606Z"
+        },
+        {
+          "code": "HF-MELAO_AMARELO",
+          "sku": "",
+          "description": "Melão Amarelo",
+          "company": "Hortifrúti",
+          "photo": "",
+          "location": "",
+          "category": "Hortifrúti",
+          "unit": "kg",
+          "expected": 0,
+          "counted": 400,
+          "entries": 0,
+          "exits": 0,
+          "fardos": 0,
+          "diff": 400,
+          "status": "uncataloged",
+          "operatorName": "Rodrigo Cezar",
+          "updatedAt": "2026-12-17T10:36:29.737Z"
+        }
+      ]
+    }
+  ],
   "romaneios": [],
   "destinos": [],
   "solicitacoes": [],
