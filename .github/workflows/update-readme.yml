@@ -1,0 +1,152 @@
+name: Atualizar README e Versão
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Atualizar versão e README.md
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          node -e "
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          let ver = pkg.version || '1.0.0';
+
+          // Verifica se package.json já foi incrementado neste commit
+          let changedFiles = '';
+          try {
+            changedFiles = execSync('git diff --name-only HEAD~1 HEAD', { encoding: 'utf8' });
+          } catch {}
+
+          if (!changedFiles.includes('package.json')) {
+            const parts = ver.split('.').map(n => parseInt(n, 10) || 0);
+            ver = (parts[0] || 1) + '.' + (parts[1] || 0) + '.' + ((parts[2] || 0) + 1);
+            pkg.version = ver;
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+            fs.writeFileSync('www/js/version.js', \"export const APP_VERSION = '\" + ver + \"';\n\", 'utf8');
+          }
+
+          const rawMsg = (process.env.COMMIT_MSG || 'Atualização do sistema').split('\n')[0].trim();
+          const notes = rawMsg.replace(/^v\d+\.\d+\.\d+\s*-\s*/i, '').trim() || 'Atualização do sistema';
+
+          let vJson = {
+            version: ver,
+            apkUrl: 'https://github.com/Chip360z/RSDev_Coletor/releases/latest/download/RSDev-Coletor.apk',
+            releasesUrl: 'https://github.com/Chip360z/RSDev_Coletor/releases/latest',
+            notes,
+            updatedAt: new Date().toISOString()
+          };
+          if (fs.existsSync('www/version.json')) {
+            try {
+              const cur = JSON.parse(fs.readFileSync('www/version.json', 'utf8'));
+              vJson = { ...cur, version: ver, notes, updatedAt: new Date().toISOString() };
+            } catch {}
+          }
+          fs.writeFileSync('www/version.json', JSON.stringify(vJson, null, 2) + '\n', 'utf8');
+
+          if (fs.existsSync('README.md')) {
+            let readme = fs.readFileSync('README.md', 'utf8');
+            const nowBr = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+            const versionBlock = [
+              '<!-- VERSION_INFO_START -->',
+              '> **Versão atual:** \`v' + ver + '\` • **Atualizado em:** \`' + nowBr + '\` • [Baixar APK mais recente](' + vJson.apkUrl + ')',
+              '<!-- VERSION_INFO_END -->'
+            ].join('\n');
+            readme = readme.replace(/<!-- VERSION_INFO_START -->[\s\S]*?<!-- VERSION_INFO_END -->/, versionBlock);
+
+            const m = readme.match(/<!-- CHANGELOG_START -->([\s\S]*?)<!-- CHANGELOG_END -->/);
+            if (m) {
+              const existing = m[1].split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('- '));
+              const entry = '- **v' + ver + '** (' + nowBr + '): ' + notes;
+              const updated = [entry, ...existing.filter(l => !l.startsWith('- **v' + ver + '**'))].slice(0, 15);
+              readme = readme.replace(
+                /<!-- CHANGELOG_START -->[\s\S]*?<!-- CHANGELOG_END -->/,
+                ['<!-- CHANGELOG_START -->', ...updated, '<!-- CHANGELOG_END -->'].join('\n')
+              );
+            }
+            fs.writeFileSync('README.md', readme, 'utf8');
+          }
+          "
+
+      - name: Salvar alterações no GitHub
+        id: save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md package.json www/version.json www/js/version.js
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: atualizar README e versão [skip ci]"
+            git push
+          fi
+
+  build-and-release-apk:
+    needs: update-readme
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout atualizado
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Instalar dependências e sincronizar Capacitor
+        run: |
+          npm install
+          npx cap sync android
+
+      - name: Compilar APK Android
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../RSDev-Coletor.apk
+
+      - name: Ler versão atual
+        id: ver
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar Release com APK atualizado
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "RSDev ColetorPro ${{ steps.ver.outputs.tag }}"
+          files: RSDev-Coletor.apk
+          generate_release_notes: true
+          make_latest: true

@@ -4,6 +4,8 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 
+const DEFAULT_REPO_URL = 'https://github.com/Chip360z/RSDev_Coletor.git';
+
 function run(cmd, options = {}) {
   return execSync(cmd, { stdio: 'inherit', ...options });
 }
@@ -127,24 +129,15 @@ async function main() {
     run('git checkout -b main');
   }
 
-  // 3. Verifica ou configura o remote origin
+  // 3. Garante que o remote origin aponte para o repositório configurado
+  const targetUrl = repoArg || process.env.GITHUB_REPO || DEFAULT_REPO_URL;
   let originUrl = runCapture('git remote get-url origin');
   if (!originUrl) {
-    let targetUrl = repoArg || process.env.GITHUB_REPO || '';
-    if (!targetUrl) {
-      const rl = readline.createInterface({ input, output });
-      targetUrl = (await rl.question('Cole a URL do repositório GitHub (ex: https://github.com/usuario/ColetorPro_Mobile.git): ')).trim();
-      rl.close();
-    }
-    if (!targetUrl) {
-      console.error('Nenhuma URL informada. Cancelado.');
-      process.exit(1);
-    }
     run(`git remote add origin "${targetUrl}"`);
     originUrl = targetUrl;
-  } else if (repoArg && repoArg !== originUrl) {
-    run(`git remote set-url origin "${repoArg}"`);
-    originUrl = repoArg;
+  } else if (originUrl !== targetUrl) {
+    run(`git remote set-url origin "${targetUrl}"`);
+    originUrl = targetUrl;
   }
 
   console.log(`Remote origin: ${originUrl}`);
@@ -186,33 +179,15 @@ async function main() {
     run(`git tag -a "${tagName}" -m "Versão ${newVersion}"`);
   }
 
-  // 7. Envia código e tags para o GitHub (sincronizando se o remoto estiver à frente)
+  // 7. Envia código e tags para o GitHub (substituindo o remoto se necessário)
   const branch = runCapture('git branch --show-current') || 'main';
-  console.log(`Enviando ${tagName} para origin/${branch}...`);
+  console.log(`Enviando ${tagName} para origin/${branch} (${originUrl})...`);
 
   try {
     run(`git push -u origin "${branch}" --follow-tags`);
   } catch {
-    console.log(`Sincronizando alterações remotas de origin/${branch}...`);
-    try {
-      run('git fetch origin --tags');
-    } catch {
-      // Ignora se ainda não houver tags/commits remotos
-    }
-
-    try {
-      run(`git pull --rebase origin "${branch}"`);
-    } catch {
-      // Se o histórico local foi iniciado do zero (ex: pasta baixada via ZIP), mescla mantendo os arquivos locais
-      try {
-        run('git rebase --abort');
-      } catch {
-        // Sem rebase ativo
-      }
-      run(`git pull --no-rebase --allow-unrelated-histories -X ours origin "${branch}"`);
-    }
-
-    run(`git push -u origin "${branch}"`);
+    console.log(`Substituindo branch remota origin/${branch} pelo projeto local...`);
+    run(`git push -f -u origin "${branch}"`);
     run(`git push origin "${tagName}" --force`);
   }
   console.log(`Projeto atualizado para ${tagName} e enviado para o GitHub com sucesso!`);

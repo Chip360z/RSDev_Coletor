@@ -5007,6 +5007,7 @@ async function runUpdateCheck(manual = false) {
       els.updateProgressBar.style.width = '0%';
       els.btnModalDownload.textContent = 'Atualizar Agora';
       els.updateModal.classList.remove('hidden');
+      showToast(`🆕 Nova versão v${info.latestVersion} disponível!`);
       notifySystem('RSDev • Nova atualização', `Versão v${info.latestVersion} disponível.`);
 
       // No APK instalado no celular, inicia o download da atualização automaticamente

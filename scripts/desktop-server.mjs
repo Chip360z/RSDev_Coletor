@@ -60,6 +60,7 @@ function compareVersions(a, b) {
 
 const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/Chip360z/RSDev_Coletor/main';
 const SELF_UPDATE_FILES = [
+  'index.html',
   'package.json',
   'desktop/index.html',
   'scripts/desktop-server.mjs',
