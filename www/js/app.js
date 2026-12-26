@@ -2700,6 +2700,121 @@ function initMobileLogin() {
     updateMobilePasswordMeter(e.target.value);
   });
 
+  // Foto do operador no cadastro com logo RSDev embutido
+  let regPhotoDataUrl = '';
+  let regCamStream = null;
+  const regPlaceholder = document.getElementById('reg-photo-placeholder');
+  const regCameraWrap = document.getElementById('reg-camera-wrap');
+  const regCameraVideo = document.getElementById('reg-camera-video');
+  const regPhotoPreview = document.getElementById('reg-photo-preview');
+  const btnRegOpenCam = document.getElementById('btn-reg-open-cam');
+  const btnRegCapture = document.getElementById('btn-reg-capture');
+  const btnRegCancelCam = document.getElementById('btn-reg-cancel-cam');
+  const regPhotoFile = document.getElementById('reg-photo-file');
+
+  function stopRegCamera() {
+    if (regCamStream) {
+      regCamStream.getTracks().forEach((t) => t.stop());
+      regCamStream = null;
+    }
+    if (regCameraVideo) regCameraVideo.srcObject = null;
+    regCameraWrap?.classList.add('hidden');
+    btnRegCapture?.classList.add('hidden');
+    btnRegCancelCam?.classList.add('hidden');
+    btnRegOpenCam?.classList.remove('hidden');
+  }
+
+  function stampLogoOnPhoto(drawSource, srcW, srcH) {
+    const maxW = 640;
+    const scale = srcW > maxW ? maxW / srcW : 1;
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(drawSource, 0, 0, w, h);
+
+    // Moldura/selo RSDev no canto inferior direito
+    const badgeW = 148;
+    const badgeH = 34;
+    const bx = w - badgeW - 12;
+    const by = h - badgeH - 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 13px Arial, sans-serif';
+    ctx.fillText('<RS>', bx + 10, by + 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Arial, sans-serif';
+    ctx.fillText('RSDev • Cadastro', bx + 46, by + 21);
+
+    regPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (regPhotoPreview) {
+      regPhotoPreview.src = regPhotoDataUrl;
+      regPhotoPreview.classList.remove('hidden');
+    }
+    regPlaceholder?.classList.add('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '🔄 Tirar Outra Foto';
+  }
+
+  btnRegOpenCam?.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      regPhotoFile?.click();
+      return;
+    }
+    try {
+      regCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (regCameraVideo) {
+        regCameraVideo.srcObject = regCamStream;
+        await regCameraVideo.play();
+      }
+      regPlaceholder?.classList.add('hidden');
+      regPhotoPreview?.classList.add('hidden');
+      regCameraWrap?.classList.remove('hidden');
+      btnRegOpenCam.classList.add('hidden');
+      btnRegCapture?.classList.remove('hidden');
+      btnRegCancelCam?.classList.remove('hidden');
+    } catch {
+      regPhotoFile?.click();
+    }
+  });
+
+  btnRegCancelCam?.addEventListener('click', () => {
+    stopRegCamera();
+    if (regPhotoDataUrl) {
+      regPhotoPreview?.classList.remove('hidden');
+    } else {
+      regPlaceholder?.classList.remove('hidden');
+    }
+  });
+
+  btnRegCapture?.addEventListener('click', () => {
+    if (!regCameraVideo || !regCameraVideo.videoWidth) return;
+    stampLogoOnPhoto(regCameraVideo, regCameraVideo.videoWidth, regCameraVideo.videoHeight);
+    stopRegCamera();
+    showToast('Foto capturada com o logo RSDev!');
+  });
+
+  regPhotoFile?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      stampLogoOnPhoto(img, img.naturalWidth || 640, img.naturalHeight || 480);
+      URL.revokeObjectURL(url);
+      showToast('Foto carregada com o logo RSDev!');
+    };
+    img.src = url;
+  });
+
   els.btnMobileLogout?.addEventListener('click', () => {
     applyDeviceRegistrationLock();
     els.loginScreen?.classList.remove('hidden');
@@ -2829,6 +2944,15 @@ function initMobileLogin() {
       return;
     }
 
+    if (!regPhotoDataUrl) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Tire sua foto com o logo RSDev antes de criar o cadastro.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
     // Impede cadastro duplicado localmente
     const localList = getLocalEmployees();
     const dup = localList.find((o) => {
@@ -2851,6 +2975,7 @@ function initMobileLogin() {
       cpf: isCpf ? docDigits : '',
       matricula: isCpf ? docDigits : docRaw,
       cargo: 'Operador de Coletor',
+      foto: regPhotoDataUrl,
     };
 
     // Envia para o servidor Desktop somente se estiver conectado
@@ -2866,6 +2991,7 @@ function initMobileLogin() {
             cpf: isCpf ? docDigits : '',
             matricula: isCpf ? '' : docRaw,
             pin,
+            foto: regPhotoDataUrl,
           }),
           signal: ctrl.signal,
         });
@@ -2889,6 +3015,11 @@ function initMobileLogin() {
     const pinHash = await hashLocalPin(pin);
     saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
     els.registerForm.reset();
+    regPhotoDataUrl = '';
+    stopRegCamera();
+    regPhotoPreview?.classList.add('hidden');
+    regPlaceholder?.classList.remove('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '📷 Tirar Foto';
     updateMobilePasswordMeter('');
     completeMobileLogin(createdEmp);
   });
@@ -3180,6 +3311,121 @@ function initMobileLogin() {
     updateMobilePasswordMeter(e.target.value);
   });
 
+  // Foto do operador no cadastro com logo RSDev embutido
+  let regPhotoDataUrl = '';
+  let regCamStream = null;
+  const regPlaceholder = document.getElementById('reg-photo-placeholder');
+  const regCameraWrap = document.getElementById('reg-camera-wrap');
+  const regCameraVideo = document.getElementById('reg-camera-video');
+  const regPhotoPreview = document.getElementById('reg-photo-preview');
+  const btnRegOpenCam = document.getElementById('btn-reg-open-cam');
+  const btnRegCapture = document.getElementById('btn-reg-capture');
+  const btnRegCancelCam = document.getElementById('btn-reg-cancel-cam');
+  const regPhotoFile = document.getElementById('reg-photo-file');
+
+  function stopRegCamera() {
+    if (regCamStream) {
+      regCamStream.getTracks().forEach((t) => t.stop());
+      regCamStream = null;
+    }
+    if (regCameraVideo) regCameraVideo.srcObject = null;
+    regCameraWrap?.classList.add('hidden');
+    btnRegCapture?.classList.add('hidden');
+    btnRegCancelCam?.classList.add('hidden');
+    btnRegOpenCam?.classList.remove('hidden');
+  }
+
+  function stampLogoOnPhoto(drawSource, srcW, srcH) {
+    const maxW = 640;
+    const scale = srcW > maxW ? maxW / srcW : 1;
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(drawSource, 0, 0, w, h);
+
+    // Moldura/selo RSDev no canto inferior direito
+    const badgeW = 148;
+    const badgeH = 34;
+    const bx = w - badgeW - 12;
+    const by = h - badgeH - 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 13px Arial, sans-serif';
+    ctx.fillText('<RS>', bx + 10, by + 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Arial, sans-serif';
+    ctx.fillText('RSDev • Cadastro', bx + 46, by + 21);
+
+    regPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (regPhotoPreview) {
+      regPhotoPreview.src = regPhotoDataUrl;
+      regPhotoPreview.classList.remove('hidden');
+    }
+    regPlaceholder?.classList.add('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '🔄 Tirar Outra Foto';
+  }
+
+  btnRegOpenCam?.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      regPhotoFile?.click();
+      return;
+    }
+    try {
+      regCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (regCameraVideo) {
+        regCameraVideo.srcObject = regCamStream;
+        await regCameraVideo.play();
+      }
+      regPlaceholder?.classList.add('hidden');
+      regPhotoPreview?.classList.add('hidden');
+      regCameraWrap?.classList.remove('hidden');
+      btnRegOpenCam.classList.add('hidden');
+      btnRegCapture?.classList.remove('hidden');
+      btnRegCancelCam?.classList.remove('hidden');
+    } catch {
+      regPhotoFile?.click();
+    }
+  });
+
+  btnRegCancelCam?.addEventListener('click', () => {
+    stopRegCamera();
+    if (regPhotoDataUrl) {
+      regPhotoPreview?.classList.remove('hidden');
+    } else {
+      regPlaceholder?.classList.remove('hidden');
+    }
+  });
+
+  btnRegCapture?.addEventListener('click', () => {
+    if (!regCameraVideo || !regCameraVideo.videoWidth) return;
+    stampLogoOnPhoto(regCameraVideo, regCameraVideo.videoWidth, regCameraVideo.videoHeight);
+    stopRegCamera();
+    showToast('Foto capturada com o logo RSDev!');
+  });
+
+  regPhotoFile?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      stampLogoOnPhoto(img, img.naturalWidth || 640, img.naturalHeight || 480);
+      URL.revokeObjectURL(url);
+      showToast('Foto carregada com o logo RSDev!');
+    };
+    img.src = url;
+  });
+
   els.btnMobileLogout?.addEventListener('click', () => {
     applyDeviceRegistrationLock();
     els.loginScreen?.classList.remove('hidden');
@@ -3309,6 +3555,15 @@ function initMobileLogin() {
       return;
     }
 
+    if (!regPhotoDataUrl) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Tire sua foto com o logo RSDev antes de criar o cadastro.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
     // Impede cadastro duplicado localmente
     const localList = getLocalEmployees();
     const dup = localList.find((o) => {
@@ -3331,6 +3586,7 @@ function initMobileLogin() {
       cpf: isCpf ? docDigits : '',
       matricula: isCpf ? docDigits : docRaw,
       cargo: 'Operador de Coletor',
+      foto: regPhotoDataUrl,
     };
 
     // Envia para o servidor Desktop somente se estiver conectado
@@ -3346,6 +3602,7 @@ function initMobileLogin() {
             cpf: isCpf ? docDigits : '',
             matricula: isCpf ? '' : docRaw,
             pin,
+            foto: regPhotoDataUrl,
           }),
           signal: ctrl.signal,
         });
@@ -3369,6 +3626,11 @@ function initMobileLogin() {
     const pinHash = await hashLocalPin(pin);
     saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
     els.registerForm.reset();
+    regPhotoDataUrl = '';
+    stopRegCamera();
+    regPhotoPreview?.classList.add('hidden');
+    regPlaceholder?.classList.remove('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '📷 Tirar Foto';
     updateMobilePasswordMeter('');
     completeMobileLogin(createdEmp);
   });
@@ -3660,6 +3922,121 @@ function initMobileLogin() {
     updateMobilePasswordMeter(e.target.value);
   });
 
+  // Foto do operador no cadastro com logo RSDev embutido
+  let regPhotoDataUrl = '';
+  let regCamStream = null;
+  const regPlaceholder = document.getElementById('reg-photo-placeholder');
+  const regCameraWrap = document.getElementById('reg-camera-wrap');
+  const regCameraVideo = document.getElementById('reg-camera-video');
+  const regPhotoPreview = document.getElementById('reg-photo-preview');
+  const btnRegOpenCam = document.getElementById('btn-reg-open-cam');
+  const btnRegCapture = document.getElementById('btn-reg-capture');
+  const btnRegCancelCam = document.getElementById('btn-reg-cancel-cam');
+  const regPhotoFile = document.getElementById('reg-photo-file');
+
+  function stopRegCamera() {
+    if (regCamStream) {
+      regCamStream.getTracks().forEach((t) => t.stop());
+      regCamStream = null;
+    }
+    if (regCameraVideo) regCameraVideo.srcObject = null;
+    regCameraWrap?.classList.add('hidden');
+    btnRegCapture?.classList.add('hidden');
+    btnRegCancelCam?.classList.add('hidden');
+    btnRegOpenCam?.classList.remove('hidden');
+  }
+
+  function stampLogoOnPhoto(drawSource, srcW, srcH) {
+    const maxW = 640;
+    const scale = srcW > maxW ? maxW / srcW : 1;
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(drawSource, 0, 0, w, h);
+
+    // Moldura/selo RSDev no canto inferior direito
+    const badgeW = 148;
+    const badgeH = 34;
+    const bx = w - badgeW - 12;
+    const by = h - badgeH - 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 13px Arial, sans-serif';
+    ctx.fillText('<RS>', bx + 10, by + 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Arial, sans-serif';
+    ctx.fillText('RSDev • Cadastro', bx + 46, by + 21);
+
+    regPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (regPhotoPreview) {
+      regPhotoPreview.src = regPhotoDataUrl;
+      regPhotoPreview.classList.remove('hidden');
+    }
+    regPlaceholder?.classList.add('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '🔄 Tirar Outra Foto';
+  }
+
+  btnRegOpenCam?.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      regPhotoFile?.click();
+      return;
+    }
+    try {
+      regCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (regCameraVideo) {
+        regCameraVideo.srcObject = regCamStream;
+        await regCameraVideo.play();
+      }
+      regPlaceholder?.classList.add('hidden');
+      regPhotoPreview?.classList.add('hidden');
+      regCameraWrap?.classList.remove('hidden');
+      btnRegOpenCam.classList.add('hidden');
+      btnRegCapture?.classList.remove('hidden');
+      btnRegCancelCam?.classList.remove('hidden');
+    } catch {
+      regPhotoFile?.click();
+    }
+  });
+
+  btnRegCancelCam?.addEventListener('click', () => {
+    stopRegCamera();
+    if (regPhotoDataUrl) {
+      regPhotoPreview?.classList.remove('hidden');
+    } else {
+      regPlaceholder?.classList.remove('hidden');
+    }
+  });
+
+  btnRegCapture?.addEventListener('click', () => {
+    if (!regCameraVideo || !regCameraVideo.videoWidth) return;
+    stampLogoOnPhoto(regCameraVideo, regCameraVideo.videoWidth, regCameraVideo.videoHeight);
+    stopRegCamera();
+    showToast('Foto capturada com o logo RSDev!');
+  });
+
+  regPhotoFile?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      stampLogoOnPhoto(img, img.naturalWidth || 640, img.naturalHeight || 480);
+      URL.revokeObjectURL(url);
+      showToast('Foto carregada com o logo RSDev!');
+    };
+    img.src = url;
+  });
+
   els.btnMobileLogout?.addEventListener('click', () => {
     applyDeviceRegistrationLock();
     els.loginScreen?.classList.remove('hidden');
@@ -3789,6 +4166,15 @@ function initMobileLogin() {
       return;
     }
 
+    if (!regPhotoDataUrl) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Tire sua foto com o logo RSDev antes de criar o cadastro.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
     // Impede cadastro duplicado localmente
     const localList = getLocalEmployees();
     const dup = localList.find((o) => {
@@ -3811,6 +4197,7 @@ function initMobileLogin() {
       cpf: isCpf ? docDigits : '',
       matricula: isCpf ? docDigits : docRaw,
       cargo: 'Operador de Coletor',
+      foto: regPhotoDataUrl,
     };
 
     // Envia para o servidor Desktop somente se estiver conectado
@@ -3826,6 +4213,7 @@ function initMobileLogin() {
             cpf: isCpf ? docDigits : '',
             matricula: isCpf ? '' : docRaw,
             pin,
+            foto: regPhotoDataUrl,
           }),
           signal: ctrl.signal,
         });
@@ -3849,6 +4237,11 @@ function initMobileLogin() {
     const pinHash = await hashLocalPin(pin);
     saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
     els.registerForm.reset();
+    regPhotoDataUrl = '';
+    stopRegCamera();
+    regPhotoPreview?.classList.add('hidden');
+    regPlaceholder?.classList.remove('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '📷 Tirar Foto';
     updateMobilePasswordMeter('');
     completeMobileLogin(createdEmp);
   });
@@ -4142,6 +4535,121 @@ function initMobileLogin() {
     updateMobilePasswordMeter(e.target.value);
   });
 
+  // Foto do operador no cadastro com logo RSDev embutido
+  let regPhotoDataUrl = '';
+  let regCamStream = null;
+  const regPlaceholder = document.getElementById('reg-photo-placeholder');
+  const regCameraWrap = document.getElementById('reg-camera-wrap');
+  const regCameraVideo = document.getElementById('reg-camera-video');
+  const regPhotoPreview = document.getElementById('reg-photo-preview');
+  const btnRegOpenCam = document.getElementById('btn-reg-open-cam');
+  const btnRegCapture = document.getElementById('btn-reg-capture');
+  const btnRegCancelCam = document.getElementById('btn-reg-cancel-cam');
+  const regPhotoFile = document.getElementById('reg-photo-file');
+
+  function stopRegCamera() {
+    if (regCamStream) {
+      regCamStream.getTracks().forEach((t) => t.stop());
+      regCamStream = null;
+    }
+    if (regCameraVideo) regCameraVideo.srcObject = null;
+    regCameraWrap?.classList.add('hidden');
+    btnRegCapture?.classList.add('hidden');
+    btnRegCancelCam?.classList.add('hidden');
+    btnRegOpenCam?.classList.remove('hidden');
+  }
+
+  function stampLogoOnPhoto(drawSource, srcW, srcH) {
+    const maxW = 640;
+    const scale = srcW > maxW ? maxW / srcW : 1;
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(drawSource, 0, 0, w, h);
+
+    // Moldura/selo RSDev no canto inferior direito
+    const badgeW = 148;
+    const badgeH = 34;
+    const bx = w - badgeW - 12;
+    const by = h - badgeH - 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 13px Arial, sans-serif';
+    ctx.fillText('<RS>', bx + 10, by + 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Arial, sans-serif';
+    ctx.fillText('RSDev • Cadastro', bx + 46, by + 21);
+
+    regPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (regPhotoPreview) {
+      regPhotoPreview.src = regPhotoDataUrl;
+      regPhotoPreview.classList.remove('hidden');
+    }
+    regPlaceholder?.classList.add('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '🔄 Tirar Outra Foto';
+  }
+
+  btnRegOpenCam?.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      regPhotoFile?.click();
+      return;
+    }
+    try {
+      regCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (regCameraVideo) {
+        regCameraVideo.srcObject = regCamStream;
+        await regCameraVideo.play();
+      }
+      regPlaceholder?.classList.add('hidden');
+      regPhotoPreview?.classList.add('hidden');
+      regCameraWrap?.classList.remove('hidden');
+      btnRegOpenCam.classList.add('hidden');
+      btnRegCapture?.classList.remove('hidden');
+      btnRegCancelCam?.classList.remove('hidden');
+    } catch {
+      regPhotoFile?.click();
+    }
+  });
+
+  btnRegCancelCam?.addEventListener('click', () => {
+    stopRegCamera();
+    if (regPhotoDataUrl) {
+      regPhotoPreview?.classList.remove('hidden');
+    } else {
+      regPlaceholder?.classList.remove('hidden');
+    }
+  });
+
+  btnRegCapture?.addEventListener('click', () => {
+    if (!regCameraVideo || !regCameraVideo.videoWidth) return;
+    stampLogoOnPhoto(regCameraVideo, regCameraVideo.videoWidth, regCameraVideo.videoHeight);
+    stopRegCamera();
+    showToast('Foto capturada com o logo RSDev!');
+  });
+
+  regPhotoFile?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      stampLogoOnPhoto(img, img.naturalWidth || 640, img.naturalHeight || 480);
+      URL.revokeObjectURL(url);
+      showToast('Foto carregada com o logo RSDev!');
+    };
+    img.src = url;
+  });
+
   els.btnMobileLogout?.addEventListener('click', () => {
     applyDeviceRegistrationLock();
     els.loginScreen?.classList.remove('hidden');
@@ -4271,6 +4779,15 @@ function initMobileLogin() {
       return;
     }
 
+    if (!regPhotoDataUrl) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Tire sua foto com o logo RSDev antes de criar o cadastro.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
     // Impede cadastro duplicado localmente
     const localList = getLocalEmployees();
     const dup = localList.find((o) => {
@@ -4293,6 +4810,7 @@ function initMobileLogin() {
       cpf: isCpf ? docDigits : '',
       matricula: isCpf ? docDigits : docRaw,
       cargo: 'Operador de Coletor',
+      foto: regPhotoDataUrl,
     };
 
     // Envia para o servidor Desktop somente se estiver conectado
@@ -4308,6 +4826,7 @@ function initMobileLogin() {
             cpf: isCpf ? docDigits : '',
             matricula: isCpf ? '' : docRaw,
             pin,
+            foto: regPhotoDataUrl,
           }),
           signal: ctrl.signal,
         });
@@ -4331,6 +4850,11 @@ function initMobileLogin() {
     const pinHash = await hashLocalPin(pin);
     saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
     els.registerForm.reset();
+    regPhotoDataUrl = '';
+    stopRegCamera();
+    regPhotoPreview?.classList.add('hidden');
+    regPlaceholder?.classList.remove('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '📷 Tirar Foto';
     updateMobilePasswordMeter('');
     completeMobileLogin(createdEmp);
   });
@@ -4621,6 +5145,121 @@ function initMobileLogin() {
     updateMobilePasswordMeter(e.target.value);
   });
 
+  // Foto do operador no cadastro com logo RSDev embutido
+  let regPhotoDataUrl = '';
+  let regCamStream = null;
+  const regPlaceholder = document.getElementById('reg-photo-placeholder');
+  const regCameraWrap = document.getElementById('reg-camera-wrap');
+  const regCameraVideo = document.getElementById('reg-camera-video');
+  const regPhotoPreview = document.getElementById('reg-photo-preview');
+  const btnRegOpenCam = document.getElementById('btn-reg-open-cam');
+  const btnRegCapture = document.getElementById('btn-reg-capture');
+  const btnRegCancelCam = document.getElementById('btn-reg-cancel-cam');
+  const regPhotoFile = document.getElementById('reg-photo-file');
+
+  function stopRegCamera() {
+    if (regCamStream) {
+      regCamStream.getTracks().forEach((t) => t.stop());
+      regCamStream = null;
+    }
+    if (regCameraVideo) regCameraVideo.srcObject = null;
+    regCameraWrap?.classList.add('hidden');
+    btnRegCapture?.classList.add('hidden');
+    btnRegCancelCam?.classList.add('hidden');
+    btnRegOpenCam?.classList.remove('hidden');
+  }
+
+  function stampLogoOnPhoto(drawSource, srcW, srcH) {
+    const maxW = 640;
+    const scale = srcW > maxW ? maxW / srcW : 1;
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(drawSource, 0, 0, w, h);
+
+    // Moldura/selo RSDev no canto inferior direito
+    const badgeW = 148;
+    const badgeH = 34;
+    const bx = w - badgeW - 12;
+    const by = h - badgeH - 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 13px Arial, sans-serif';
+    ctx.fillText('<RS>', bx + 10, by + 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Arial, sans-serif';
+    ctx.fillText('RSDev • Cadastro', bx + 46, by + 21);
+
+    regPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (regPhotoPreview) {
+      regPhotoPreview.src = regPhotoDataUrl;
+      regPhotoPreview.classList.remove('hidden');
+    }
+    regPlaceholder?.classList.add('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '🔄 Tirar Outra Foto';
+  }
+
+  btnRegOpenCam?.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      regPhotoFile?.click();
+      return;
+    }
+    try {
+      regCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (regCameraVideo) {
+        regCameraVideo.srcObject = regCamStream;
+        await regCameraVideo.play();
+      }
+      regPlaceholder?.classList.add('hidden');
+      regPhotoPreview?.classList.add('hidden');
+      regCameraWrap?.classList.remove('hidden');
+      btnRegOpenCam.classList.add('hidden');
+      btnRegCapture?.classList.remove('hidden');
+      btnRegCancelCam?.classList.remove('hidden');
+    } catch {
+      regPhotoFile?.click();
+    }
+  });
+
+  btnRegCancelCam?.addEventListener('click', () => {
+    stopRegCamera();
+    if (regPhotoDataUrl) {
+      regPhotoPreview?.classList.remove('hidden');
+    } else {
+      regPlaceholder?.classList.remove('hidden');
+    }
+  });
+
+  btnRegCapture?.addEventListener('click', () => {
+    if (!regCameraVideo || !regCameraVideo.videoWidth) return;
+    stampLogoOnPhoto(regCameraVideo, regCameraVideo.videoWidth, regCameraVideo.videoHeight);
+    stopRegCamera();
+    showToast('Foto capturada com o logo RSDev!');
+  });
+
+  regPhotoFile?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      stampLogoOnPhoto(img, img.naturalWidth || 640, img.naturalHeight || 480);
+      URL.revokeObjectURL(url);
+      showToast('Foto carregada com o logo RSDev!');
+    };
+    img.src = url;
+  });
+
   els.btnMobileLogout?.addEventListener('click', () => {
     applyDeviceRegistrationLock();
     els.loginScreen?.classList.remove('hidden');
@@ -4750,6 +5389,15 @@ function initMobileLogin() {
       return;
     }
 
+    if (!regPhotoDataUrl) {
+      if (els.loginError) {
+        els.loginError.style.color = '#f87171';
+        els.loginError.textContent = 'Tire sua foto com o logo RSDev antes de criar o cadastro.';
+        els.loginError.classList.remove('hidden');
+      }
+      return;
+    }
+
     // Impede cadastro duplicado localmente
     const localList = getLocalEmployees();
     const dup = localList.find((o) => {
@@ -4772,6 +5420,7 @@ function initMobileLogin() {
       cpf: isCpf ? docDigits : '',
       matricula: isCpf ? docDigits : docRaw,
       cargo: 'Operador de Coletor',
+      foto: regPhotoDataUrl,
     };
 
     // Envia para o servidor Desktop somente se estiver conectado
@@ -4787,6 +5436,7 @@ function initMobileLogin() {
             cpf: isCpf ? docDigits : '',
             matricula: isCpf ? '' : docRaw,
             pin,
+            foto: regPhotoDataUrl,
           }),
           signal: ctrl.signal,
         });
@@ -4810,6 +5460,11 @@ function initMobileLogin() {
     const pinHash = await hashLocalPin(pin);
     saveLocalEmployees([{ ...createdEmp, pinHash }, ...localList]);
     els.registerForm.reset();
+    regPhotoDataUrl = '';
+    stopRegCamera();
+    regPhotoPreview?.classList.add('hidden');
+    regPlaceholder?.classList.remove('hidden');
+    if (btnRegOpenCam) btnRegOpenCam.textContent = '📷 Tirar Foto';
     updateMobilePasswordMeter('');
     completeMobileLogin(createdEmp);
   });
@@ -4900,6 +5555,10 @@ async function startUpdateDownload(apkUrl) {
   setProgress(10, 'Conectando à atualização no app... 10%');
 
   try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(keys.map((k) => caches.delete(k)));
@@ -4964,7 +5623,7 @@ async function startUpdateDownload(apkUrl) {
     if (window.Capacitor) {
       els.updatedModal?.classList.remove('hidden');
     } else {
-      window.location.reload();
+      window.location.replace(`${window.location.pathname}?v=${Date.now()}`);
     }
   }
 
@@ -5012,6 +5671,11 @@ async function runUpdateCheck(manual = false) {
 
     if (info.offline) {
       if (manual) showToast('Conecte-se à internet para verificar atualizações.');
+      return;
+    }
+
+    const alreadyAppliedVer = localStorage.getItem('rsdev_last_installed_version') || '';
+    if (info.hasUpdate && (!manual && alreadyAppliedVer === info.latestVersion)) {
       return;
     }
 
