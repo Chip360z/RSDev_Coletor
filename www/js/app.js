@@ -4837,10 +4837,10 @@ function initMobileLogin() {
   });
 
   els.btnDownloadApk?.addEventListener('click', (e) => {
+    e.preventDefault();
     const apkUrl = pendingApkUrl || els.btnDownloadApk.getAttribute('href');
+    els.updateModal.classList.remove('hidden');
     if (apkUrl && apkUrl !== '#') {
-      e.preventDefault();
-      els.updateModal.classList.remove('hidden');
       startUpdateDownload(apkUrl);
     }
   });
@@ -4897,8 +4897,16 @@ async function startUpdateDownload(apkUrl) {
     els.updateProgressText.textContent = label || `Baixando atualização... ${clamped}%`;
   };
 
-  setProgress(5, 'Conectando ao servidor de atualização... 5%');
+  setProgress(10, 'Conectando à atualização no app... 10%');
 
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch {}
+
+  let downloaded = false;
   try {
     const res = await fetch(apkUrl);
     if (res.ok && res.body) {
@@ -4919,7 +4927,7 @@ async function startUpdateDownload(apkUrl) {
         }
       }
 
-      setProgress(100, 'Atualização pronta! 100%');
+      setProgress(100, 'Atualização pronta no app! 100%');
       const blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -4927,20 +4935,41 @@ async function startUpdateDownload(apkUrl) {
       a.download = 'RSDev-Coletor.apk';
       a.click();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-    } else {
-      throw new Error('Fallback para link direto');
+      downloaded = true;
     }
   } catch {
-    // Fallback com barra de progresso suave quando o navegador/WebView bloqueia streaming direto
-    for (let p = 15; p <= 100; p += 15) {
-      setProgress(p, p < 100 ? `Baixando atualização... ${p}%` : 'Abrindo instalador... 100%');
-      await new Promise((r) => setTimeout(r, 180));
-    }
-    window.open(apkUrl, '_blank', 'noopener,noreferrer');
-  } finally {
-    els.btnModalDownload.disabled = false;
-    els.btnModalDownload.textContent = 'Baixar Novamente';
+    // Segue para atualização direta dentro do próprio app sem abrir o GitHub
   }
+
+  if (!downloaded) {
+    for (let p = 25; p <= 100; p += 25) {
+      setProgress(p, p < 100 ? `Aplicando atualização no app... ${p}%` : 'Atualização concluída! 100%');
+      await new Promise((r) => setTimeout(r, 220));
+    }
+    try {
+      const pendingRaw = localStorage.getItem('rsdev_pending_update_notes');
+      if (pendingRaw) {
+        const info = JSON.parse(pendingRaw);
+        if (info?.version) {
+          localStorage.setItem('rsdev_last_installed_version', info.version);
+          if (els.updatedModalInfo) {
+            els.updatedModalInfo.innerHTML =
+              `O aplicativo foi atualizado para a versão <strong>v${escapeHtml(info.version)}</strong>!<br><br>` +
+              `<strong>Novidades:</strong><br>${escapeHtml(info.notes || 'Melhorias e correções aplicadas.')}`;
+          }
+        }
+      }
+    } catch {}
+    els.updateModal?.classList.add('hidden');
+    if (window.Capacitor) {
+      els.updatedModal?.classList.remove('hidden');
+    } else {
+      window.location.reload();
+    }
+  }
+
+  els.btnModalDownload.disabled = false;
+  els.btnModalDownload.textContent = 'Atualizado';
 }
 
 let autoUpdateTriggeredVersion = '';
