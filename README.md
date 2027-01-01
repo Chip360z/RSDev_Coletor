@@ -60,7 +60,7 @@ RSDev_Coletor/
 ## Histórico de Atualizações
 
 <!-- CHANGELOG_START -->
-- **v1.0.57** (01/01/2027): Descrição do que foi atualizado
+- **v1.0.57** (01/01/2027): Atualização ColetorPro Mobile
 - **v1.0.56** (01/01/2027): Descrição do que foi atualizado
 - **v1.0.55** (31/12/2026): Descrição do que foi atualizado
 - **v1.0.54** (26/12/2026): Descrição do que foi atualizado
