@@ -194,20 +194,10 @@
       showPortalToast('🔒 Botão direito / menu bloqueado pelo sistema!');
     }, true);
 
-    window.addEventListener('blur', () => activatePrintShield());
     window.addEventListener('focus', () => deactivatePrintShield());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) activatePrintShield();
-      else deactivatePrintShield();
-    });
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
-      if (e.key === 'Meta' || e.key === 'OS' || (e.metaKey && e.shiftKey)) {
-        activatePrintShield(1800);
-        showPortalToast('🔒 Captura de tela bloqueada pelo sistema!');
-        return;
-      }
       if (e.key === 'PrintScreen') {
         e.preventDefault();
         activatePrintShield(1800);

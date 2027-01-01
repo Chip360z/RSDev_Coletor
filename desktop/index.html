@@ -549,7 +549,6 @@
             <button type="button" id="btn-test-rotas" class="btn btn-sm">🚛 Simular Rota (Chefe)</button>
             <button type="button" id="btn-test-nf" class="btn btn-sm">📄 Ver Nota Fiscal Teste</button>
             <button type="button" id="btn-test-upd" class="btn btn-secondary btn-sm">🔄 Popup Atualização</button>
-            <button type="button" id="btn-test-toggle-print" class="btn btn-secondary btn-sm">📸 Anti-Print: Ativo</button>
             <button type="button" id="btn-test-clear" class="btn btn-danger btn-sm">🧹 Limpar Teste</button>
             <button type="button" id="btn-test-close" class="btn btn-secondary btn-sm">Fechar</button>
           </div>
@@ -1560,6 +1559,27 @@
   </div>
 
   <script>
+    // Integração automática com Live Server (porta 5500, etc.) -> redireciona /api/ para o servidor Desktop na porta 3000
+    const LIVE_API_BASE = (/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/.test(location.hostname) && location.port && location.port !== '3000')
+      ? `http://${location.hostname}:3000`
+      : '';
+    if (LIVE_API_BASE) {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        if (typeof input === 'string' && input.startsWith('/api/')) {
+          return origFetch(`${LIVE_API_BASE}${input}`, init);
+        }
+        return origFetch(input, init);
+      };
+      const OrigEventSource = window.EventSource;
+      if (OrigEventSource) {
+        window.EventSource = function (url, cfg) {
+          const finalUrl = (typeof url === 'string' && url.startsWith('/api/')) ? `${LIVE_API_BASE}${url}` : url;
+          return new OrigEventSource(finalUrl, cfg);
+        };
+      }
+    }
+
     let desktopData = { employees: [], audits: [], catalog: [], serverIps: [], port: 3000 };
     let dashFilter = 'all';
 
@@ -4921,19 +4941,11 @@
     });
 
     // Proteção Anti-Print (PrintScreen, Win + Shift + S, Ctrl + P, perda de foco)
-    const btnTestTogglePrint = document.getElementById('btn-test-toggle-print');
     function isPrintProtectionActive() {
-      const devUnlocked = sessionStorage.getItem('rsdev_test_mode_unlocked') === '1';
-      const printBypassed = devUnlocked && sessionStorage.getItem('rsdev_dev_print_unlocked') === '1';
-      return !printBypassed;
+      return true;
     }
     function syncPrintLockUi() {
-      const active = isPrintProtectionActive();
-      document.body.classList.toggle('dev-print-allowed', !active);
-      if (btnTestTogglePrint) {
-        btnTestTogglePrint.textContent = active ? '📸 Anti-Print: Ativo' : '🔓 Anti-Print: Liberado (Dev)';
-      }
-      if (!active) deactivatePrintShield();
+      document.body.classList.remove('dev-print-allowed');
     }
 
     const printShield = document.createElement('div');
@@ -4962,13 +4974,6 @@
       }
     }
 
-    btnTestTogglePrint?.addEventListener('click', () => {
-      if (sessionStorage.getItem('rsdev_test_mode_unlocked') !== '1') return;
-      const nextBypass = isPrintProtectionActive();
-      sessionStorage.setItem('rsdev_dev_print_unlocked', nextBypass ? '1' : '0');
-      syncPrintLockUi();
-      showDesktopToast(nextBypass ? '🔓 Anti-Print desativado para o Dev!' : '📸 Anti-Print reativado!');
-    });
     syncPrintLockUi();
 
     document.addEventListener('contextmenu', (e) => {
@@ -4977,20 +4982,10 @@
       showDesktopToast('🔒 Botão direito / menu bloqueado pelo sistema!');
     }, true);
 
-    window.addEventListener('blur', () => activatePrintShield());
     window.addEventListener('focus', () => deactivatePrintShield());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) activatePrintShield();
-      else deactivatePrintShield();
-    });
     window.addEventListener('keydown', (e) => {
       if (!isPrintProtectionActive()) return;
       const k = e.key.toLowerCase();
-      if (e.key === 'Meta' || e.key === 'OS' || (e.metaKey && e.shiftKey)) {
-        activatePrintShield(1800);
-        showDesktopToast('🔒 Captura de tela bloqueada pelo sistema!');
-        return;
-      }
       if (e.key === 'PrintScreen') {
         e.preventDefault();
         activatePrintShield(1800);
